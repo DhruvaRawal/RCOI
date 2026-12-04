@@ -95,7 +95,6 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
   const peekOwn = useStore((s) => s.peekOwn);
   const animating = useStore((s) => s.animating);
   const reveal = useStore((s) => s.reveal);
-  const session = useStore((s) => s.session);
   const [showRules, setShowRules] = useState(false);
   const [showLog, setShowLog] = useState(() => window.innerWidth > 1100);
   const [menu, setMenu] = useState<null | 'menu' | 'end' | 'leave'>(null);
@@ -291,13 +290,9 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
           <p className="small">
             Room code: <b className="code">{room.code}</b>
           </p>
-          <p className="small">
-            Your personal rejoin code: <b className="code">{session?.rejoinCode}</b>
-            <br />
-            <span className="muted">
-              To continue on another device, choose "Rejoin a seat" on the home screen and enter both codes. Keep it
-              secret: it opens your hand.
-            </span>
+          <p className="small muted">
+            To continue on another device, choose "Join a game" there and enter this room code with the same name (
+            {room.seats.find((s) => s.playerId === view.you)?.name}). Your seat must be disconnected here first.
           </p>
           <div className="modal__actions">
             {room.hostId === view.you && room.status === 'playing' && (
@@ -357,8 +352,9 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
           }
         >
           <p>
-            Your seat stays in the game and your turns will time out (drawing a card). You can come back with your
-            rejoin code <b className="code">{session?.rejoinCode}</b> and the room code <b className="code">{room.code}</b>.
+            Your seat stays in the game and your turns will time out (drawing a card). To come back, join room{' '}
+            <b className="code">{room.code}</b> with the same name,{' '}
+            <b>{room.seats.find((s) => s.playerId === view.you)?.name}</b>.
           </p>
         </Modal>
       )}

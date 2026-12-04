@@ -13,13 +13,10 @@ import type { RoomManager } from '../rooms/RoomManager';
 
 type AckFn<T = object> = (res: Ack<T>) => void;
 
-/** Failed rejoin-code attempts allowed per socket (stops brute-forcing someone's seat). */
-const MAX_RESUME_FAILURES = 8;
 
 export function registerHandlers(io: Server, rooms: RoomManager): void {
   io.on('connection', (socket: Socket) => {
     let bound: { room: Room; playerId: PlayerId } | null = null;
-    let resumeFailures = 0;
 
     const safeAck = (ack: unknown): AckFn<any> => (typeof ack === 'function' ? (ack as AckFn<any>) : () => {});
 
@@ -57,23 +54,20 @@ export function registerHandlers(io: Server, rooms: RoomManager): void {
       if (!p.success) return reply({ ok: false, error: p.error.issues[0]?.message ?? 'Invalid request.' });
       const room = rooms.get(p.data.code);
       if (!room) return reply({ ok: false, error: 'No room with that code.' });
-      const seat = room.addSeat(p.data.name);
-      if (typeof seat === 'string') return reply({ ok: false, error: seat });
-      reply({ ok: true, session: room.sessionInfo(seat) });
-      bind(room, seat);
+      // Same name as a disconnected player = rejoin that seat; same name as a connected player = rejected.
+      const joined = room.joinByName(p.data.name);
+      if (typeof joined === 'string') return reply({ ok: false, error: joined });
+      reply({ ok: true, session: room.sessionInfo(joined.seat) });
+      bind(room, joined.seat);
     });
 
+    // Reload / reconnect from the same browser tab (its session token).
     socket.on(C2S.resume, (payload: unknown, ack: unknown) => {
       const reply = safeAck(ack) as AckFn<{ session: SessionInfo }>;
-      if (resumeFailures >= MAX_RESUME_FAILURES) return reply({ ok: false, error: 'Too many attempts.' });
       const p = ResumeSchema.safeParse(payload);
       if (!p.success) return reply({ ok: false, error: 'Invalid request.' });
-      const found =
-        'token' in p.data ? rooms.findByToken(p.data.token) : rooms.findByRejoinCode(p.data.code, p.data.rejoinCode);
-      if (!found) {
-        if (!('token' in p.data)) resumeFailures++;
-        return reply({ ok: false, error: 'That seat could not be found.' });
-      }
+      const found = rooms.findByToken(p.data.token);
+      if (!found) return reply({ ok: false, error: 'That seat could not be found.' });
       reply({ ok: true, session: found.room.sessionInfo(found.seat) });
       bind(found.room, found.seat);
     });

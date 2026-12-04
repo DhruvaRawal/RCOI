@@ -59,7 +59,7 @@ function sandbox(kind: string) {
   const now = Date.now();
   useStore.setState({
     connected: true,
-    session: { code: 'SANDBOX', playerId: 'me', token: 'x', rejoinCode: 'XXXXXX' },
+    session: { code: 'SANDBOX', playerId: 'me', token: 'x' },
     room: {
       code: 'SANDBOX',
       status: 'playing',

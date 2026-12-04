@@ -57,7 +57,7 @@ Each **browser tab is a separate player**. The seat token is stored per tab in
 3. The host clicks **Begin the court** once 2–5 players are seated.
 
 Reloading a tab puts you back in your seat. Closing a tab disconnects that player. Their
-turns then time out (drawing a card), and they can come back with their rejoin code (see below).
+turns then time out (drawing a card), and they can come back by joining again (see below).
 
 **Bots in the lobby.** The host can fill empty seats with computer players. Hover an empty
 seat (or tap the "+") to add a bot named `BOT {name}`, then pick **Easy**, **Medium** or
@@ -92,12 +92,18 @@ Options: `--delay 1500` (ms between bot moves) and `--url http://localhost:3000`
 3. If other devices can't connect, allow Node.js through the Windows Defender firewall for
    private networks.
 
-### Moving a seat to another device
+### Rejoining (same or another device)
 
-In the game menu (☰) each player sees a personal **rejoin code**. On the other device,
-choose **Rejoin a seat from another device** on the home screen and enter the room code and
-the rejoin code. The old tab is disconnected. Keep the code private, because it opens your
-hand. Wrong guesses are rate-limited.
+Names are unique within a room; upper/lower case and outer spaces are ignored. To get back
+into a game, choose **Join a game** and enter the **room code** and **the same name** you used
+before. This works on any device and reclaims your seat, with your hand.
+- Joining with the name of a player who is **still connected** is rejected, so nobody can take an
+  active seat. Bot names can't be used either.
+- New names can only join before a game starts, or between games.
+- Simply reloading a tab also puts you back in your seat.
+
+Anyone who knows the room code and a *disconnected* player's name can take that seat. That
+trade-off keeps rejoining simple.
 
 ---
 
@@ -181,7 +187,7 @@ identical view) and on full networked games (every payload each socket received)
 - **Timers** live on the server: 45 s per turn and 20 s per follow-up. A challenge reveal
   pauses everything for 4.5 s so everyone can read it. Clients draw the timer rings from the
   server's deadlines, corrected for clock offset.
-- **Rejoin.** Each tab has a secret token; a personal rejoin code moves a seat to another device.
+- **Rejoin.** Each tab keeps a secret token so a reload resumes the seat; from any device, the room code plus the same name reclaims a disconnected seat (a connected player's name is rejected).
 - **Disconnects.** After 2 minutes away, a player's timers drop to 5 s. The host can end the
   game with no winner. Seats are never removed mid-game.
 

@@ -146,11 +146,6 @@ export const commands = {
     if (res.ok) adoptSession(res.session);
     return res;
   },
-  async resumeWithCode(code: string, rejoinCode: string) {
-    const res = await withBusy(() => request<{ session: SessionInfo }>(C2S.resume, { code, rejoinCode }));
-    if (res.ok) adoptSession(res.session);
-    return res;
-  },
   async leave() {
     await request(C2S.leave);
     sessionStore.clear();

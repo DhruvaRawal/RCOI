@@ -58,7 +58,6 @@ function checkNoLeaks(state: { cards: Record<string, unknown> }) {
       for (const other of clients) {
         if (other === c) continue;
         expect(json).not.toContain(other.session!.token);
-        expect(json).not.toContain(other.session!.rejoinCode);
       }
       expect(json).not.toMatch(/"(rng|seed|bluffDeck|abilityDeck|secret)"/);
       if (event !== 'game:update') continue;

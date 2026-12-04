@@ -35,12 +35,6 @@ export class RoomManager {
     return null;
   }
 
-  findByRejoinCode(code: string, rejoinCode: string): { room: Room; seat: Seat } | null {
-    const room = this.get(code);
-    const seat = room?.seats.find((s) => !s.bot && s.rejoinCode === rejoinCode.trim().toUpperCase());
-    return room && seat ? { room, seat } : null;
-  }
-
   get size(): number {
     return this.rooms.size;
   }

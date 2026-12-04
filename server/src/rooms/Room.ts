@@ -14,13 +14,12 @@ import {
 } from '@rcoi/shared';
 import { BotDriver } from '../game/BotDriver';
 import { GameSession } from '../game/GameSession';
-import { randomCode, randomPlayerId, randomSeed, randomToken, shuffled } from './identity';
+import { randomPlayerId, randomSeed, randomToken, shuffled } from './identity';
 
 export interface Seat {
   playerId: PlayerId;
   name: string;
   token: string;
-  rejoinCode: string;
   color: string;
   avatar: number;
   socketId: string | null;
@@ -68,7 +67,6 @@ export class Room {
       playerId: randomPlayerId(),
       name: clean,
       token: randomToken(),
-      rejoinCode: randomCode(ROOM_CONFIG.rejoinCodeLength),
       color: PLAYER_COLORS.find((c) => !usedColors.has(c.hex))!.hex,
       avatar: shuffled(Array.from({ length: AVATAR_COUNT }, (_, i) => i)).find((a) => !usedAvatars.has(a))!,
       socketId: null,
@@ -124,12 +122,30 @@ export class Room {
     return new Map(this.seats.filter((s) => s.bot).map((s) => [s.playerId, s.bot!]));
   }
 
+/**
+   * Joining with a room code and a name. Names are unique per room (case and outer spaces ignored):
+   *  - the name of a disconnected player reclaims that seat (this is how rejoining works);
+   *  - the name of a connected player or a bot is rejected;
+   *  - a new name gets a new seat (only before a game starts).
+   */
+  joinByName(name: string): { seat: Seat; rejoined: boolean } | string {
+    const key = name.trim().toLowerCase();
+    const existing = this.seats.find((s) => s.name.toLowerCase() === key);
+    if (existing) {
+      if (existing.bot) return 'A bot in this room already uses that name.';
+      if (existing.socketId) return 'A player with that name is already in this room.';
+      return { seat: existing, rejoined: true };
+    }
+    const seat = this.addSeat(name);
+    return typeof seat === 'string' ? seat : { seat, rejoined: false };
+  }
+
   seat(playerId: PlayerId): Seat | undefined {
     return this.seats.find((s) => s.playerId === playerId);
   }
 
   sessionInfo(seat: Seat): SessionInfo {
-    return { code: this.code, playerId: seat.playerId, token: seat.token, rejoinCode: seat.rejoinCode };
+    return { code: this.code, playerId: seat.playerId, token: seat.token };
   }
 
   /** Bind a socket to a seat. Returns the socket id that was replaced, if any. */

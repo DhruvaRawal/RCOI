@@ -14,10 +14,7 @@ const id = z.string().min(1).max(64);
 
 export const CreateRoomSchema = z.object({ name });
 export const JoinRoomSchema = z.object({ code: z.string().trim().toUpperCase().min(3).max(8), name });
-export const ResumeSchema = z.union([
-  z.object({ token: z.string().min(16).max(128) }),
-  z.object({ code: z.string().trim().toUpperCase().min(3).max(8), rejoinCode: z.string().trim().toUpperCase().min(4).max(12) }),
-]);
+export const ResumeSchema = z.object({ token: z.string().min(16).max(128) });
 
 export const PlayerActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('PLAY'), cardId: id, pileId: id }),

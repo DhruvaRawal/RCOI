@@ -1609,3 +1609,42 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Home: Host / Join choice, then each page. */
+.home__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0;
+}
+.home__choice {
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.85em 1.2em;
+  border-radius: 16px;
+  white-space: normal;
+}
+.home__choice-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.35rem;
+  letter-spacing: 0.02em;
+}
+.home__choice-sub {
+  font-size: 0.82rem;
+  font-weight: 400;
+  opacity: 0.85;
+}
+.home__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.home__page-title {
+  font-size: 1.3rem;
+  margin: 0 0 2px;
+}
+.home__hint {
+  margin: 0;
+  text-align: center;
+}

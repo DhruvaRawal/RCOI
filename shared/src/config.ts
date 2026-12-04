@@ -85,7 +85,6 @@ export const DEFAULT_CONFIG: GameConfig = {
 /** Room-level settings that are not part of the rules engine. */
 export const ROOM_CONFIG = {
   roomCodeLength: 5,
-  rejoinCodeLength: 6,
   /** A lobby seat whose player disconnected is freed after this long. */
   lobbySeatGraceMs: 30_000,
   /** A room with nobody connected is deleted after this long. */

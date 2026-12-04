@@ -32,7 +32,6 @@ describe('rooms and lobby', () => {
     for (const c of clients) {
       if (c === clients[1]) continue;
       expect(json).not.toContain(c.session!.token);
-      expect(json).not.toContain(c.session!.rejoinCode);
     }
   });
 
@@ -99,25 +98,48 @@ describe('rooms and lobby', () => {
     await clients[0].waitFor(() => clients[0].room!.seats[1].connected === true, 2000, 'reconnect shown');
   });
 
-  it('a seat can move to another device with the room code + rejoin code; the old tab is closed', async () => {
+  it('a disconnected player rejoins their seat from any device with the room code and the same name', async () => {
     const url = await setup(2);
-    const { code, rejoinCode } = clients[1].session!;
-    const other = new TestClient(url);
+    await clients[0].request('room:start');
+    for (const c of clients) await c.waitFor(() => !!c.game, 2000, 'game');
+    const { code, playerId } = clients[1].session!;
+    const handBefore = clients[1].game!.view.hand.map((c) => c.id).sort();
+    clients[1].close();
+    await clients[0].waitFor(() => clients[0].room!.seats[1].connected === false, 2000, 'disconnect shown');
+
+    const other = new TestClient(url); // a different device: no session token
     clients.push(other);
-    await other.connected();
-    expect(await other.request('room:resume', { code, rejoinCode: 'WRONG1' })).toMatchObject({ ok: false });
-    expect(await other.request('room:resume', { code, rejoinCode })).toMatchObject({ ok: true });
-    await clients[1].waitFor(() => clients[1].closedReason !== null, 2000, 'old tab closed');
+    const res = await other.join(code, '  p2 '); // case and outer spaces ignored
+    expect(res).toMatchObject({ ok: true, session: { playerId } });
+    await other.waitFor(() => !!other.game, 2000, 'snapshot');
+    expect(other.game!.snapshot).toBe(true);
+    for (const id of handBefore) expect(other.game!.view.hand.map((c) => c.id)).toContain(id);
+    await clients[0].waitFor(() => clients[0].room!.seats[1].connected === true, 2000, 'reconnect shown');
+    expect(clients[0].room!.seats).toHaveLength(2);
   });
 
-  it('limits rejoin-code guesses per connection', async () => {
+  it('joining with the name of a player who is still connected is rejected (lobby and game)', async () => {
     const url = await setup(2);
-    const guesser = new TestClient(url);
-    clients.push(guesser);
-    await guesser.connected();
-    for (let i = 0; i < 8; i++) await guesser.request('room:resume', { code: clients[0].room!.code, rejoinCode: `BAD${i}XX` });
-    const res = await guesser.request('room:resume', { code: clients[0].room!.code, rejoinCode: clients[1].session!.rejoinCode });
-    expect(res).toMatchObject({ ok: false, error: /Too many/ });
+    const code = clients[0].room!.code;
+    const impostor = new TestClient(url);
+    clients.push(impostor);
+    expect(await impostor.join(code, 'P2')).toMatchObject({ ok: false, error: /already in this room/ });
+    expect(await impostor.join(code, 'HOST')).toMatchObject({ ok: false, error: /already in this room/ });
+    await clients[0].request('room:start');
+    await clients[1].waitFor(() => !!clients[1].game, 2000, 'game');
+    expect(await impostor.join(code, 'p2')).toMatchObject({ ok: false, error: /already in this room/ });
+    // The real player is untouched.
+    expect(clients[1].closedReason).toBeNull();
+  });
+
+  it('nobody can join with a bot name', async () => {
+    const url = await setup(1);
+    await clients[0].request('room:addBot');
+    await clients[0].waitFor(() => clients[0].room!.seats.length === 2, 2000, 'bot');
+    const botName = clients[0].room!.seats[1].name;
+    const c = new TestClient(url);
+    clients.push(c);
+    expect(await c.join(clients[0].room!.code, botName.toLowerCase())).toMatchObject({ ok: false, error: /bot/ });
   });
 
   it('leaving the lobby frees the seat and moves the host role', async () => {

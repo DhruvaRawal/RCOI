@@ -41,8 +41,6 @@ export interface SessionInfo {
   playerId: PlayerId;
   /** Secret: lets this browser tab resume its seat. */
   token: string;
-  /** Short secret code to move this seat to another device. */
-  rejoinCode: string;
 }
 
 export interface SeatView {
