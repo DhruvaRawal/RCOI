@@ -1,18 +1,83 @@
 import type { Ack } from '@rcoi/shared';
-import { type Socket, io } from 'socket.io-client';
+import { io } from 'socket.io-client';
+import { getLanBridge } from '../platform/lan';
 
-/** One socket for the whole app. Same origin: Vite proxies /socket.io in dev. */
-export const socket: Socket = io({ autoConnect: true, transports: ['websocket', 'polling'] });
+/**
+ * The app's one connection to a game server, behind a small interface so it can be swapped:
+ *  - on the web, Socket.IO to this page's own server (Vite proxies /socket.io in dev);
+ *  - in the Android app (Nearby play), a plain WebSocket to the phone hosting the game (lanLink.ts),
+ *    created when the player hosts or joins.
+ * Listeners registered with `onLink` survive swaps. 'connect' and 'disconnect' are delivered too.
+ */
+export interface Link {
+  readonly connected: boolean;
+  /** Sends a request; `ack` gets an error (offline, no reply in time) or the server's reply. */
+  emit(event: string, payload: unknown, timeoutMs: number, ack: (err: Error | null, res?: unknown) => void): void;
+  close(): void;
+}
+
+export type Deliver = (event: string, payload?: unknown) => void;
+export type LinkFactory = (deliver: Deliver) => Link;
+
+/** True in the Android app: multiplayer is Nearby (same network) instead of Online. */
+export const lanMode = !!getLanBridge();
+
+const listeners = new Map<string, Set<(payload: any) => void>>();
+let current: Link | null = null;
+
+export function onLink(event: string, fn: (payload: any) => void): void {
+  let set = listeners.get(event);
+  if (!set) listeners.set(event, (set = new Set()));
+  set.add(fn);
+}
+
+function dispatch(event: string, payload?: unknown) {
+  listeners.get(event)?.forEach((fn) => fn(payload));
+}
+
+/** Replaces the connection (null: none). Closing a connected link delivers 'disconnect'. */
+export function setLink(factory: LinkFactory | null): void {
+  const old = current;
+  current = null;
+  if (old) {
+    const wasConnected = old.connected;
+    old.close();
+    if (wasConnected) dispatch('disconnect');
+  }
+  if (!factory) return;
+  const link = factory((event, payload) => {
+    if (current === link) dispatch(event, payload);
+  });
+  current = link;
+}
+
+const socketIoLink: LinkFactory = (deliver) => {
+  const s = io({ autoConnect: true, transports: ['websocket', 'polling'] });
+  s.on('connect', () => deliver('connect'));
+  s.on('disconnect', () => deliver('disconnect'));
+  s.onAny((event: string, payload: unknown) => deliver(event, payload));
+  return {
+    get connected() {
+      return s.connected;
+    },
+    emit: (event, payload, timeoutMs, ack) => s.timeout(timeoutMs).emit(event, payload, ack),
+    close: () => s.disconnect(),
+  };
+};
+
+// The website connects at once; the app connects when the player hosts or joins a Nearby game.
+if (!lanMode) setLink(socketIoLink);
 
 export function request<T = object>(event: string, payload: unknown = {}, timeoutMs = 8000): Promise<Ack<T>> {
   return new Promise((resolve) => {
-    if (!socket.connected) {
+    const link = current;
+    if (!link?.connected) {
       resolve({ ok: false, error: 'Not connected to the server.' });
       return;
     }
-    socket.timeout(timeoutMs).emit(event, payload, (err: unknown, res: Ack<T>) => {
+    link.emit(event, payload, timeoutMs, (err, res) => {
       if (err) resolve({ ok: false, error: 'The server did not respond.' });
-      else resolve(res);
+      else resolve(res as Ack<T>);
     });
   });
 }

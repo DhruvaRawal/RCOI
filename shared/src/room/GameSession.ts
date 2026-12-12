@@ -12,7 +12,7 @@ import {
   createGame,
   filterEvents,
   toPlayerView,
-} from '@rcoi/shared';
+} from '../index';
 
 export interface SessionHost {
   /** Send a game update to one player (no-op if they are offline). */

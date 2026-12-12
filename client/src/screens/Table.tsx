@@ -25,6 +25,7 @@ import {
   useTurnUI,
 } from '../game/turnUI';
 import { commands, nameOf, toast, useStore } from '../net/store';
+import { useGameFullscreen } from '../platform/fullscreen';
 import { Winner } from './Winner';
 
 /** Seats evenly around the table, the local player always at the bottom, turns clockwise. */
@@ -92,6 +93,8 @@ function statusFor(view: PlayerView, id: PlayerId): string | null {
 export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
   const mode = sanitizeMode(view, useTurnUI((s) => s.mode));
   const timer = useStore((s) => s.timer);
+  const hosting = !!useStore((s) => s.lanHosting);
+  useGameFullscreen();
   const peekOwn = useStore((s) => s.peekOwn);
   const animating = useStore((s) => s.animating);
   const reveal = useStore((s) => s.reveal);
@@ -352,6 +355,7 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
           }
         >
           <p>
+            {hosting && <b>This phone is hosting the game: leaving ends it for everyone. </b>}
             Your seat stays in the game and your turns will time out (drawing a card). To come back, join room{' '}
             <b className="code">{room.code}</b> with the same name,{' '}
             <b>{room.seats.find((s) => s.playerId === view.you)?.name}</b>.

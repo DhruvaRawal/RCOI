@@ -1648,3 +1648,14 @@
   margin: 0;
   text-align: center;
 }
+
+/* Home, Android app: Nearby games found on this network. */
+.home__nearby {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.home__nearby-game {
+  justify-content: space-between;
+  gap: 12px;
+}

@@ -1,4 +1,4 @@
-import { type GameConfig, ROOM_CONFIG } from '@rcoi/shared';
+import { type GameConfig, ROOM_CONFIG } from '../index';
 import { randomCode } from './identity';
 import { Room, type Seat } from './Room';
 
@@ -39,7 +39,7 @@ export class RoomManager {
     return this.rooms.size;
   }
 
-  closeAll(): void {
-    for (const room of [...this.rooms.values()]) room.dispose();
+  closeAll(reason?: string): void {
+    for (const room of [...this.rooms.values()]) room.dispose(reason);
   }
 }

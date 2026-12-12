@@ -1,9 +1,10 @@
 import { ROOM_CONFIG } from '@rcoi/shared';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { PortraitSvg } from '../avatars/portraits';
 import { Card } from '../components/Card';
-import { nameStore } from '../net/socket';
+import { lanMode, nameStore } from '../net/socket';
 import { commands, useStore } from '../net/store';
+import { type LanGame, getLanBridge, parseLanAddress } from '../platform/lan';
 
 const code0 = () => new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
 
@@ -13,6 +14,7 @@ export function Home() {
   const closedReason = useStore((s) => s.closedReason);
   const [name, setName] = useState(nameStore.load());
   const [code, setCode] = useState(code0);
+  const [address, setAddress] = useState('');
   // Home flow: choose Host or Join, then that page. An invite link (?room=CODE) opens Join directly.
   const [page, setPage] = useState<'choose' | 'host' | 'join'>(() => (code0() ? 'join' : 'choose'));
   const [error, setError] = useState<string | null>(null);
@@ -43,14 +45,21 @@ export function Home() {
     </label>
   );
 
+  // In the Android app, multiplayer is Nearby: a phone on the same network hosts the game.
+  const online = !lanMode;
+  const ready = (online ? connected : true) && !busy && !!name.trim();
   const create = (e: FormEvent) => {
     e.preventDefault();
-    void run(() => commands.create(name));
+    void run(() => (online ? commands.create(name) : commands.hostNearby(name)));
   };
   const join = (e: FormEvent) => {
     e.preventDefault();
-    void run(() => commands.join(code, name));
+    if (online) return void run(() => commands.join(code, name));
+    const at = parseLanAddress(address);
+    if (!at) return setError('Enter the address shown on the host phone, e.g. 192.168.1.5:8787.');
+    void run(() => commands.joinNearby(at.host, at.port, code, name));
   };
+  const joinFound = (g: LanGame) => void run(() => commands.joinNearby(g.host, g.port, g.code, name));
 
   return (
     <div className="home">
@@ -65,17 +74,21 @@ export function Home() {
         <p className="muted small home__tag">A game of bluffing for 2–5 courtiers. Each player uses their own device.</p>
         <hr className="ornament" />
         {closedReason && <p className="error-text">{closedReason}</p>}
-        {!connected && <p className="muted small">Connecting to the court…</p>}
+        {online && !connected && <p className="muted small">Connecting to the court…</p>}
 
         {page === 'choose' && (
           <div className="home__choices">
             <button className="btn btn--gold home__choice" onClick={() => go('host')}>
               <span className="home__choice-title">Host a game</span>
-              <span className="home__choice-sub">Create a room and invite friends or bots</span>
+              <span className="home__choice-sub">
+                {online ? 'Create a room and invite friends or bots' : 'On this phone, for players on the same Wi-Fi or hotspot'}
+              </span>
             </button>
             <button className="btn home__choice" onClick={() => go('join')}>
               <span className="home__choice-title">Join a game</span>
-              <span className="home__choice-sub">Enter a room code from a friend</span>
+              <span className="home__choice-sub">
+                {online ? 'Enter a room code from a friend' : 'Find a game on this Wi-Fi or hotspot'}
+              </span>
             </button>
           </div>
         )}
@@ -84,9 +97,14 @@ export function Home() {
           <form onSubmit={create} className="home__form">
             <h2 className="home__page-title">Host a game</h2>
             {nameField}
-            <button className="btn btn--gold home__wide" disabled={!connected || busy || !name.trim()}>
-              Create a room
+            <button className="btn btn--gold home__wide" disabled={!ready}>
+              {online ? 'Create a room' : 'Host on this phone'}
             </button>
+            {!online && (
+              <p className="small muted home__hint">
+                Other players join from their own phones on the same Wi-Fi or hotspot. Keep RCOI open on this phone until the game ends.
+              </p>
+            )}
             <button type="button" className="btn btn--ghost btn--small home__link" onClick={() => go('choose')}>
               ← Back
             </button>
@@ -97,6 +115,21 @@ export function Home() {
           <form onSubmit={join} className="home__form">
             <h2 className="home__page-title">Join a game</h2>
             {nameField}
+            {!online && <NearbyGames disabled={!ready} onJoin={joinFound} />}
+            {!online && <p className="small muted home__hint">Not listed? Join with the address and code on the host's screen:</p>}
+            {!online && (
+              <label className="field">
+                Host address
+                <input
+                  className="input"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="192.168.1.5:8787"
+                  inputMode="url"
+                  autoComplete="off"
+                />
+              </label>
+            )}
             <label className="field">
               Room code
               <input
@@ -108,7 +141,7 @@ export function Home() {
                 autoComplete="off"
               />
             </label>
-            <button className="btn home__wide" disabled={!connected || busy || !name.trim() || code.trim().length < 3}>
+            <button className="btn home__wide" disabled={!ready || code.trim().length < 3 || (!online && !address.trim())}>
               Join the room
             </button>
             <p className="small muted home__hint">
@@ -131,6 +164,26 @@ export function Home() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Nearby games found on this network (Android app), each one tap to join. */
+function NearbyGames({ disabled, onJoin }: { disabled: boolean; onJoin: (g: LanGame) => void }) {
+  const [games, setGames] = useState<LanGame[]>([]);
+  useEffect(() => getLanBridge()?.discover(setGames), []);
+  return (
+    <div className="home__nearby" aria-live="polite">
+      {games.length === 0 ? (
+        <p className="small muted home__hint">Looking for games on this network…</p>
+      ) : (
+        games.map((g) => (
+          <button key={g.id} type="button" className="btn btn--gold home__nearby-game" disabled={disabled} onClick={() => onJoin(g)}>
+            <span>{g.name}'s court</span>
+            <span className="code">{g.code}</span>
+          </button>
+        ))
+      )}
     </div>
   );
 }

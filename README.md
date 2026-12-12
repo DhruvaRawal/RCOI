@@ -4,7 +4,9 @@ An online bluffing card game for 2–5 players. Each player uses their own brows
 server holds the full game state, and each player only ever receives their own view.
 
 - **Stack:** TypeScript, React 19 + Vite (client), Node + Express + Socket.IO (server), Vitest (tests).
-- **Monorepo:** `shared/` (rules engine and data), `server/` (rooms, timers, networking), `client/` (UI only).
+- **Monorepo:** `shared/` (rules engine, data, rooms and timers), `server/` (networking), `client/` (UI only).
+- **Android app:** built from this repo by [rcoi-android](https://github.com/DhruvaRawal/rcoi-android), which swaps
+  online play for **Nearby** play (phones on the same Wi-Fi or hotspot). See [section 9](#9-android-app-nearby-play).
 
 ---
 
@@ -38,7 +40,7 @@ Set `PORT` to use another port.
 ### Tests
 
 ```powershell
-npm test            # rules engine + server (about 210 tests)
+npm test            # rules engine + server + Nearby play (about 220 tests)
 npm run typecheck   # all three packages
 ```
 
@@ -132,21 +134,26 @@ F:\RCOI
 │  │  ├─ invariants.ts         card conservation and structural checks
 │  │  └─ abilities\            registry.ts + one handler file per ability card
 │  ├─ src\protocol.ts          socket event names + zod payload schemas
-│  ├─ src\testing\             random bot, scenario builder (tests and dev tools)
+│  ├─ src\room\                rooms and games; runs in Node and in a phone's WebView
+│  │  ├─ Room.ts               lobby, seats, colours, avatars, host, rejoin, rematch
+│  │  ├─ RoomManager.ts        room codes, lookup
+│  │  ├─ GameSession.ts        runs the engine, timers, sends filtered updates
+│  │  ├─ BotDriver.ts          plays the bot seats
+│  │  ├─ connection.ts         one client socket: validation, binding it to a seat
+│  │  └─ identity.ts           codes, tokens, seeds (Web Crypto)
+│  ├─ src\testing\             random bot, scenario builder, fast timers (tests and dev tools)
 │  └─ test\                    engine tests
 ├─ server\                     @rcoi/server
 │  ├─ src\app.ts               Express + Socket.IO; serves client/dist
-│  ├─ src\net\handlers.ts      socket handlers (validation, binding sockets to seats)
-│  ├─ src\rooms\Room.ts        lobby, seats, colours, avatars, host, rejoin, rematch
-│  ├─ src\rooms\RoomManager.ts room codes, lookup
-│  ├─ src\game\GameSession.ts  runs the engine, timers, sends filtered updates
+│  ├─ src\net\handlers.ts      Socket.IO adapter for shared/src/room/connection.ts
 │  ├─ scripts\bots.ts          `npm run bots`
 │  └─ test\                    rooms, timers, full networked games + leak checks
 └─ client\                     @rcoi/client - UI only
    ├─ src\assets\manifest.ts   THE one map from card type -> image
    ├─ src\assets\cards\        copied card art
    ├─ src\avatars\portraits.tsx original SVG portrait set (10)
-   ├─ src\net\                 socket + store (update queue, animations)
+   ├─ src\net\                 connection (Socket.IO or Nearby), store (update queue, animations)
+   ├─ src\platform\            what the Android app provides: Nearby play, fullscreen
    ├─ src\game\                turn-UI state machine, log text, preview, countdown
    ├─ src\components\          Card, CardStack, Avatar, Meeple, Modal, Seat, Pile, Hand,
    │                           ActionBar, ChallengeReveal, FlyLayer, Panels (log, rules, prompts)
@@ -183,6 +190,8 @@ Tests check all of this, both on the engine (re-dealing every hidden card must g
 identical view) and on full networked games (every payload each socket received).
 
 ### Server
+- Rooms, timers and request handling live in `shared/src/room` and use only Web Crypto and global
+  timers, so the same code also runs on a phone hosting a Nearby game. `server/` adds Socket.IO and Express.
 - **Authoritative.** Every action is validated with zod, then by the engine.
 - **Timers** live on the server: 45 s per turn and 20 s per follow-up. A challenge reveal
   pauses everything for 4.5 s so everyone can read it. Clients draw the timer rings from the
@@ -255,3 +264,25 @@ These are available in the browser console in dev mode only:
 - `__rcoi.autoplay(true)`: this tab plays random legal moves.
 - `__rcoi.sandbox('lastcard' | 'nomatch' | 'abilities' | 'reaction' | 'give')`: renders the table for an exact engine scenario, offline, for visual checks.
 - `__rcoi.state()`: the client store.
+
+---
+
+## 9. Android app (Nearby play)
+
+The Android app lives in its own repo, [rcoi-android](https://github.com/DhruvaRawal/rcoi-android). It holds this
+repo as a git submodule and builds the client from it, so **all game development stays here**. One button there
+(Actions → *Build Android app*) builds the latest commit of this repo into a Play-ready app.
+
+In the app, multiplayer is **Nearby** instead of Online: phones on the same Wi-Fi or hotspot, no server.
+Everything else (rules, rooms, bots, timers, rejoining by code and name) is the same code.
+
+- The app installs `window.rcoiLan` before the game loads (`client/src/platform/lan.ts` is the interface). When it
+  is there, Home offers **Host a game** (on this phone) and **Join a game** (games found on the network, or by
+  address and code). On the website it is absent and nothing changes.
+- The hosting phone runs `shared/src/room` in its own page (`client/src/net/lanHost.ts`, loaded only there) behind
+  the app's WebSocket server. Every player, the host included, connects with `client/src/net/lanLink.ts`, which
+  carries the same events as Socket.IO.
+- If the host leaves or closes the app, the game ends for everyone.
+- `window.rcoiFullscreen` (`client/src/platform/fullscreen.ts`) hides the phone's system bars during a game.
+
+Change either interface only together with the bridge in the Android repo.

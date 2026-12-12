@@ -5,7 +5,7 @@
  */
 import { PLAYER_COLORS, applyAction, toPlayerView } from '@rcoi/shared';
 import { type ScenarioSpec, buildScenario, chooseBotAction, mulberry32 } from '@rcoi/shared/testing';
-import { socket } from './net/socket';
+import { setLink } from './net/socket';
 import { commands, useStore } from './net/store';
 
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -53,7 +53,7 @@ function sandbox(kind: string) {
     const r = applyAction(state, 'b', { type: 'CHALLENGE', pileId: 'p1', cardId: card });
     if (r.ok) state = r.state;
   }
-  socket.disconnect();
+  setLink(null);
   const ids = state.players.map((p) => p.id);
   const names: Record<string, string> = { me: 'You', b: 'Arjun', c: 'Meera', d: 'Kabir' };
   const now = Date.now();

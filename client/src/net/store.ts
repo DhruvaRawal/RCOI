@@ -1,4 +1,5 @@
 import {
+  type Ack,
   type BluffType,
   type BotDifficulty,
   C2S,
@@ -18,7 +19,9 @@ import {
 } from '@rcoi/shared';
 import { create } from 'zustand';
 import { type LogEntry, describeEvent, setPileTypes } from '../game/describe';
-import { nameStore, request, sessionStore, socket } from './socket';
+import { getLanBridge, lanUrl } from '../platform/lan';
+import { lanLink } from './lanLink';
+import { lanMode, nameStore, onLink, request, sessionStore, setLink } from './socket';
 
 export interface Flight {
   id: number;
@@ -69,6 +72,8 @@ interface Store {
   closedReason: string | null;
   peekOwn: boolean;
   busy: boolean;
+  /** Set while this phone hosts a Nearby game (Android app): addresses for joining by hand. */
+  lanHosting: { port: number; addresses: string[] } | null;
 }
 
 export const useStore = create<Store>(() => ({
@@ -87,6 +92,7 @@ export const useStore = create<Store>(() => ({
   closedReason: null,
   peekOwn: false,
   busy: false,
+  lanHosting: null,
 }));
 
 const set = useStore.setState;
@@ -151,6 +157,52 @@ export const commands = {
     sessionStore.clear();
     resetGame();
     set({ session: null, room: null });
+    await endNearby();
+  },
+  /** Android app: host a Nearby game on this phone, and take the first seat. */
+  async hostNearby(name: string): Promise<Ack<{ session: SessionInfo }>> {
+    const bridge = getLanBridge();
+    if (!bridge) return { ok: false, error: 'Nearby play is only in the Android app.' };
+    nameStore.save(name);
+    set({ busy: true });
+    try {
+      const { startLanHost, stopLanHost } = await import('./lanHost');
+      const hosting = await startLanHost(bridge);
+      set({ lanHosting: { port: hosting.port, addresses: hosting.addresses } });
+      setLink(lanLink(hosting.url));
+      const res = (await waitConnected())
+        ? await commands.create(name)
+        : ({ ok: false, error: 'Could not start the game on this phone.' } as const);
+      if (res.ok) {
+        // Discovery is a convenience: players can still join by address if announcing fails.
+        bridge.advertise({ name: name.trim(), code: res.session.code, port: hosting.port }).catch(() => {});
+      } else {
+        setLink(null);
+        await stopLanHost();
+        set({ lanHosting: null });
+      }
+      return res;
+    } catch (e) {
+      setLink(null);
+      set({ lanHosting: null });
+      return { ok: false, error: e instanceof Error && e.message ? e.message : 'Could not host a game on this phone.' };
+    } finally {
+      set({ busy: false });
+    }
+  },
+  /** Android app: join a Nearby game hosted by another phone on this network. */
+  async joinNearby(host: string, port: number, code: string, name: string): Promise<Ack<{ session: SessionInfo }>> {
+    set({ busy: true });
+    setLink(lanLink(lanUrl(host, port)));
+    const reached = await waitConnected();
+    set({ busy: false });
+    if (!reached) {
+      setLink(null);
+      return { ok: false, error: "Couldn't reach that game. Check that both phones are on the same Wi-Fi or hotspot." };
+    }
+    const res = await commands.join(code, name);
+    if (!res.ok) setLink(null);
+    return res;
   },
   async start() {
     const res = await request(C2S.start);
@@ -186,6 +238,34 @@ export const commands = {
   },
 };
 
+/** Resolves true once the current link is connected, false after `ms`. */
+function waitConnected(ms = 6000): Promise<boolean> {
+  if (get().connected) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      off();
+      resolve(false);
+    }, ms);
+    const off = useStore.subscribe((s) => {
+      if (!s.connected) return;
+      clearTimeout(timer);
+      off();
+      resolve(true);
+    });
+  });
+}
+
+/** Nearby play: after leaving or being closed out, drop the connection and stop hosting, if this phone was. */
+async function endNearby() {
+  if (!lanMode) return;
+  setLink(null);
+  if (get().lanHosting) {
+    set({ lanHosting: null });
+    const { stopLanHost } = await import('./lanHost');
+    await stopLanHost();
+  }
+}
+
 function resetGame() {
   queue.length = 0;
   set({ view: null, timer: null, log: [], flights: [], reveal: null, finalCard: null, animating: false });
@@ -207,25 +287,26 @@ async function tryResume() {
   }
 }
 
-socket.on('connect', () => {
+onLink('connect', () => {
   set({ connected: true });
   void tryResume();
 });
-socket.on('disconnect', () => set({ connected: false }));
+onLink('disconnect', () => set({ connected: false }));
 
-socket.on(S2C.room, (room: RoomView) => {
+onLink(S2C.room, (room: RoomView) => {
   const prev = get().room;
   if (prev && prev.status !== 'playing' && room.status === 'playing') resetGame();
   set({ room });
 });
 
-socket.on(S2C.kicked, ({ reason }: { reason: string }) => {
+onLink(S2C.kicked, ({ reason }: { reason: string }) => {
   sessionStore.clear();
   resetGame();
   set({ session: null, room: null, closedReason: reason });
+  void endNearby();
 });
 
-socket.on(S2C.game, (u: GameUpdate) => enqueue(u));
+onLink(S2C.game, (u: GameUpdate) => enqueue(u));
 
 // ---------------------------------------------------------------------------
 // Update queue: animate each update's events, then show its view.
@@ -428,3 +509,9 @@ async function animateEvent(e: VisibleEvent, u: GameUpdate): Promise<void> {
 
 /** Default reveal length if the server didn't say (shared config). */
 export const REVEAL_MS = DEFAULT_CONFIG.timers.revealHoldMs;
+
+// Android app: a Nearby game can't outlive the page that hosted it, so a reloaded page starts fresh.
+if (lanMode) {
+  sessionStore.clear();
+  void getLanBridge()?.stopServer().catch(() => {});
+}

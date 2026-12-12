@@ -4,7 +4,8 @@ const DIFFICULTY_LABEL: Record<BotDifficulty, string> = { easy: 'Easy', medium: 
 import { useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { RulesPanel } from '../components/Panels';
-import { commands, toast } from '../net/store';
+import { lanMode } from '../net/socket';
+import { commands, toast, useStore } from '../net/store';
 
 export function Lobby({ room }: { room: RoomView }) {
   const isHost = room.hostId === room.you;
@@ -12,6 +13,7 @@ export function Lobby({ room }: { room: RoomView }) {
   const canStart = n >= room.minPlayers && n <= room.maxPlayers;
   const [rules, setRules] = useState(false);
   const link = `${location.origin}/?room=${room.code}`;
+  const lanHosting = useStore((s) => s.lanHosting);
 
   const copy = async (text: string) => {
     try {
@@ -29,13 +31,27 @@ export function Lobby({ room }: { room: RoomView }) {
         <button className="lobby__code display" onClick={() => copy(room.code)} title="Copy the room code">
           {room.code}
         </button>
-        <p className="muted small">
-          Share the code, or{' '}
-          <button className="linklike" onClick={() => copy(link)}>
-            copy an invite link
-          </button>
-          .
-        </p>
+        {!lanMode ? (
+          <p className="muted small">
+            Share the code, or{' '}
+            <button className="linklike" onClick={() => copy(link)}>
+              copy an invite link
+            </button>
+            .
+          </p>
+        ) : lanHosting ? (
+          <p className="muted small">
+            Players on the same Wi-Fi or hotspot: open RCOI and tap <b>Join a game</b>.
+            {lanHosting.addresses.length > 0 && (
+              <>
+                {' '}
+                If this game isn't listed, use the address <b className="code">{lanHosting.addresses.map((a) => `${a}:${lanHosting.port}`).join(' or ')}</b>.
+              </>
+            )}
+          </p>
+        ) : (
+          <p className="muted small">Playing nearby, on the host's phone.</p>
+        )}
         <hr className="ornament" />
         <h2 className="lobby__heading">
           Courtiers <span className="muted">({n}/{room.maxPlayers})</span>
@@ -117,7 +133,7 @@ export function Lobby({ room }: { room: RoomView }) {
             Rules
           </button>
           <button className="btn btn--ghost" onClick={commands.leave}>
-            Leave
+            {lanHosting ? 'Close the room' : 'Leave'}
           </button>
         </div>
       </div>

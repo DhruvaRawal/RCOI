@@ -5,8 +5,8 @@ import path from 'node:path';
 import { DEFAULT_CONFIG, type GameConfig } from '@rcoi/shared';
 import express from 'express';
 import { Server } from 'socket.io';
-import { registerHandlers } from './net/handlers';
-import { RoomManager } from './rooms/RoomManager';
+import { RoomManager } from '@rcoi/shared/room';
+import { registerHandlers, socketHub } from './net/handlers';
 
 export interface RcoiServerOptions {
   config?: GameConfig;
@@ -27,10 +27,9 @@ export function createRcoiServer(opts: RcoiServerOptions = {}): RcoiServer {
   const httpServer = createServer(app);
   // Same-origin in production; the Vite dev server proxies /socket.io, so no CORS is needed.
   const io = new Server(httpServer, { serveClient: false });
-  const rooms = new RoomManager(opts.config ?? DEFAULT_CONFIG, (socketId, event, payload) =>
-    io.to(socketId).emit(event, payload),
-  );
-  registerHandlers(io, rooms);
+  const hub = socketHub(io);
+  const rooms = new RoomManager(opts.config ?? DEFAULT_CONFIG, hub.emit);
+  registerHandlers(io, hub, rooms);
 
   app.get('/health', (_req, res) => {
     res.json({ ok: true, rooms: rooms.size });

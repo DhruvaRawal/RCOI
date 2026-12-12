@@ -10,8 +10,8 @@ import {
   newBotMemory,
   observeEvents,
   toPlayerView,
-} from '@rcoi/shared';
-import { chooseBotAction } from '@rcoi/shared/testing';
+} from '../index';
+import { chooseBotAction } from '../testing/bot';
 import type { GameSession } from './GameSession';
 
 /**

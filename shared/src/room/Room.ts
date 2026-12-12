@@ -11,9 +11,9 @@ import {
   type RoomView,
   S2C,
   type SessionInfo,
-} from '@rcoi/shared';
-import { BotDriver } from '../game/BotDriver';
-import { GameSession } from '../game/GameSession';
+} from '../index';
+import { BotDriver } from './BotDriver';
+import { GameSession } from './GameSession';
 import { randomPlayerId, randomSeed, randomToken, shuffled } from './identity';
 
 export interface Seat {
@@ -296,12 +296,12 @@ export class Room {
     if (seat?.socketId) this.deps.emit(seat.socketId, S2C.game, update);
   }
 
-  dispose(): void {
+  dispose(reason = 'The room was closed.'): void {
     for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
     this.session?.stop();
     this.bots?.stop();
-    for (const s of this.seats) if (s.socketId) this.deps.emit(s.socketId, S2C.kicked, { reason: 'The room was closed.' });
+    for (const s of this.seats) if (s.socketId) this.deps.emit(s.socketId, S2C.kicked, { reason });
     this.deps.onDispose(this);
   }
 
