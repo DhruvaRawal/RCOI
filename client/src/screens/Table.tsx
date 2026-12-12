@@ -293,10 +293,14 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
           <p className="small">
             Room code: <b className="code">{room.code}</b>
           </p>
-          <p className="small muted">
-            To continue on another device, choose "Join a game" there and enter this room code with the same name (
-            {room.seats.find((s) => s.playerId === view.you)?.name}). Your seat must be disconnected here first.
-          </p>
+          {hosting ? (
+            <p className="small muted">This phone is hosting the game: keep RCOI open here until the game ends.</p>
+          ) : (
+            <p className="small muted">
+              To continue on another device, choose "Join a game" there and enter this room code with the same name (
+              {room.seats.find((s) => s.playerId === view.you)?.name}). Your seat must be disconnected here first.
+            </p>
+          )}
           <div className="modal__actions">
             {room.hostId === view.you && room.status === 'playing' && (
               <button className="btn btn--danger" onClick={() => setMenu('end')}>
@@ -354,12 +358,17 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
             </>
           }
         >
-          <p>
-            {hosting && <b>This phone is hosting the game: leaving ends it for everyone. </b>}
-            Your seat stays in the game and your turns will time out (drawing a card). To come back, join room{' '}
-            <b className="code">{room.code}</b> with the same name,{' '}
-            <b>{room.seats.find((s) => s.playerId === view.you)?.name}</b>.
-          </p>
+          {hosting ? (
+            <p>
+              <b>This phone is hosting the game: leaving ends it for everyone.</b>
+            </p>
+          ) : (
+            <p>
+              Your seat stays in the game and your turns will time out (drawing a card). To come back, join room{' '}
+              <b className="code">{room.code}</b> with the same name,{' '}
+              <b>{room.seats.find((s) => s.playerId === view.you)?.name}</b>.
+            </p>
+          )}
         </Modal>
       )}
       <span className="sr-only" aria-live="polite">
