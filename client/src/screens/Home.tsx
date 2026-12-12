@@ -1,5 +1,5 @@
 import { ROOM_CONFIG } from '@rcoi/shared';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react';
 import { PortraitSvg } from '../avatars/portraits';
 import { Card } from '../components/Card';
 import { lanMode, nameStore } from '../net/socket';
@@ -7,6 +7,17 @@ import { commands, useStore } from '../net/store';
 import { type LanGame, getLanBridge, parseLanAddress } from '../platform/lan';
 
 const code0 = () => new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+
+/**
+ * Phone keyboards: Enter (shown as "Done") keeps what was typed and closes the keyboard, so it
+ * doesn't cover the page or submit a half-filled form. With a real keyboard, Enter still submits.
+ */
+const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+function doneOnEnter(e: KeyboardEvent<HTMLInputElement>) {
+  if (e.key !== 'Enter' || !isTouch()) return;
+  e.preventDefault();
+  e.currentTarget.blur();
+}
 
 export function Home() {
   const connected = useStore((s) => s.connected);
@@ -34,6 +45,8 @@ export function Home() {
     <label className="field">
       Your name
       <input
+        enterKeyHint="done"
+        onKeyDown={doneOnEnter}
         className="input"
         value={name}
         maxLength={ROOM_CONFIG.maxNameLength}
@@ -121,6 +134,8 @@ export function Home() {
               <label className="field">
                 Host address
                 <input
+                  enterKeyHint="done"
+                  onKeyDown={doneOnEnter}
                   className="input"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
@@ -133,6 +148,8 @@ export function Home() {
             <label className="field">
               Room code
               <input
+                enterKeyHint="done"
+                onKeyDown={doneOnEnter}
                 className="input input--code"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
