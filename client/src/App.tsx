@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { ALL_CARD_IMAGES } from './assets/manifest';
+import { ExitConfirm } from './components/ExitConfirm';
 import { Toasts } from './components/Panels';
+import { UpdatePrompt } from './components/UpdatePrompt';
 import { useStore } from './net/store';
 import { Home } from './screens/Home';
 import { Lobby } from './screens/Lobby';
@@ -27,6 +29,8 @@ export function App() {
       {!session || !room ? <Home /> : room.status === 'lobby' || !view ? <Lobby room={room} /> : <Table room={room} view={view} />}
       {session && !connected && <div className="reconnecting">Reconnecting to the court…</div>}
       <Toasts />
+      <UpdatePrompt />
+      <ExitConfirm />
       <div className={`rotate-hint${inGame ? ' is-game' : ''}`}>
         <div>
           <p className="display" style={{ fontSize: '1.6rem' }}>

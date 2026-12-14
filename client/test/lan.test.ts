@@ -153,6 +153,31 @@ describe('Nearby play', () => {
     guest.link.close();
   });
 
+  it("bots-only hosting (an outdated app) takes only the host's own connection", async () => {
+    bridge = new FakeBridge();
+    const hosting = await startLanHost(bridge, makeConfig(FAST), { botsOnly: true });
+    const host = player(hosting.url);
+    await until(() => host.got.connected, 'host connected');
+    const { session } = await host.request<{ session: SessionInfo }>('room:create', { name: 'Asha' });
+
+    const guest = player('ws://192.168.1.2:8787/');
+    // It may open for a moment before the host closes it, and its retries are turned away too.
+    await until(() => bridge.closedByHost.length >= 2, 'guest turned away');
+    await until(() => !guest.got.connected, 'guest closed');
+    expect(bridge.sockets.size).toBe(1);
+    guest.link.close();
+
+    // Bots still fill the table, and the host's own link can come back after a drop.
+    expect(await host.request('room:addBot')).toEqual({ ok: true });
+    const [id] = bridge.sockets.keys();
+    bridge.drop(id);
+    await until(() => !host.got.connected, 'dropped');
+    await until(() => host.got.connected, 'reconnected');
+    expect(await host.request('room:resume', { token: session.token })).toMatchObject({ ok: true });
+    expect(await host.request('room:start')).toEqual({ ok: true });
+    host.link.close();
+  });
+
   it('reconnects after a drop and resumes the seat with its token', async () => {
     bridge = new FakeBridge();
     const hosting = await startLanHost(bridge, makeConfig(FAST));

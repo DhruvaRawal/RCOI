@@ -94,6 +94,8 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
   const mode = sanitizeMode(view, useTurnUI((s) => s.mode));
   const timer = useStore((s) => s.timer);
   const hosting = !!useStore((s) => s.lanHosting);
+  // An outdated Android app hosts bots-only games, which show no room code.
+  const botsOnly = !!useStore((s) => s.lanHosting?.botsOnly);
   useGameFullscreen();
   const peekOwn = useStore((s) => s.peekOwn);
   const animating = useStore((s) => s.animating);
@@ -161,9 +163,11 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
       <header className="topbar">
         <div className="topbar__brand">
           <span className="display">RCOI</span>
-          <span className="topbar__code" title="Room code">
-            {room.code}
-          </span>
+          {!botsOnly && (
+            <span className="topbar__code" title="Room code">
+              {room.code}
+            </span>
+          )}
         </div>
         <div className={`topbar__turn${view.legal.awaiting ? ' is-mine' : ''}`} aria-live="polite">
           {turnLabel}
@@ -290,9 +294,11 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
 
       {menu === 'menu' && (
         <Modal title="Menu" onClose={() => setMenu(null)}>
-          <p className="small">
-            Room code: <b className="code">{room.code}</b>
-          </p>
+          {!botsOnly && (
+            <p className="small">
+              Room code: <b className="code">{room.code}</b>
+            </p>
+          )}
           {hosting ? (
             <p className="small muted">This phone is hosting the game: keep RCOI open here until the game ends.</p>
           ) : (

@@ -19,8 +19,15 @@ let active: { bridge: LanBridge; rooms: RoomManager; off: () => void } | null = 
  * Hosts a Nearby game on this device: the shell's WebSocket server carries the frames, and a
  * RoomManager running here (the same room code as the online server) is the server. The host
  * player connects to it like everyone else, over loopback, so there is no special host path.
+ *
+ * `botsOnly` (an outdated app): only one connection at a time, the host's own, so no other phone
+ * can take a seat even with the address.
  */
-export async function startLanHost(bridge: LanBridge, config: GameConfig = DEFAULT_CONFIG): Promise<LanHosting> {
+export async function startLanHost(
+  bridge: LanBridge,
+  config: GameConfig = DEFAULT_CONFIG,
+  { botsOnly = false }: { botsOnly?: boolean } = {},
+): Promise<LanHosting> {
   await stopLanHost();
   const { port, addresses } = await bridge.startServer();
   const sendFrame = (id: string, frame: LanFrame) => bridge.send(id, JSON.stringify(frame));
@@ -33,6 +40,7 @@ export async function startLanHost(bridge: LanBridge, config: GameConfig = DEFAU
   const peers = new Map<string, ConnectionHandler>();
   const off = bridge.onServerEvent((ev) => {
     if (ev.type === 'open') {
+      if (botsOnly && peers.size > 0) return bridge.close(ev.id);
       peers.set(ev.id, handleConnection(rooms, hub, ev.id));
     } else if (ev.type === 'message') {
       const conn = peers.get(ev.id);

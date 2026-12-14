@@ -1649,6 +1649,24 @@
   text-align: center;
 }
 
+/* Android app on an old version: Join looks disabled but still opens the update prompt. */
+.home__choice.is-locked {
+  opacity: 0.45;
+  filter: grayscale(0.4);
+}
+.home__choice.is-locked:hover {
+  filter: grayscale(0.4);
+}
+/* "Not the latest version: bots only" on the Host page and in the lobby. */
+.home__notice {
+  margin: 0;
+  padding: 0.55em 0.8em;
+  border: 1px solid var(--gold-600);
+  border-radius: 10px;
+  background: rgba(212, 160, 60, 0.12);
+  text-align: center;
+}
+
 /* Home, Android app: Nearby games found on this network. */
 .home__nearby {
   display: flex;

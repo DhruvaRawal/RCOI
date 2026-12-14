@@ -153,7 +153,7 @@ F:\RCOI
    ├─ src\assets\cards\        copied card art
    ├─ src\avatars\portraits.tsx original SVG portrait set (10)
    ├─ src\net\                 connection (Socket.IO or Nearby), store (update queue, animations)
-   ├─ src\platform\            what the Android app provides: Nearby play, fullscreen
+   ├─ src\platform\            what the Android app provides: Nearby play, fullscreen, Play updates, Back
    ├─ src\game\                turn-UI state machine, log text, preview, countdown
    ├─ src\components\          Card, CardStack, Avatar, Meeple, Modal, Seat, Pile, Hand,
    │                           ActionBar, ChallengeReveal, FlyLayer, Panels (log, rules, prompts)
@@ -284,5 +284,13 @@ Everything else (rules, rooms, bots, timers, rejoining by code and name) is the 
   carries the same events as Socket.IO.
 - If the host leaves or closes the app, the game ends for everyone.
 - `window.rcoiFullscreen` (`client/src/platform/fullscreen.ts`) hides the phone's system bars during a game.
+- `window.rcoiUpdate` (`client/src/platform/appUpdate.ts`) asks Google Play once per launch whether a newer
+  version is out. If so, `components/UpdatePrompt.tsx` offers **Update now** (Play's update; the app reopens on the
+  new version) or **Update later**. Until it is updated, **Join a game** shows the same prompt, and **Host a game**
+  hosts a bots-only game: not announced, no room code, other phones turned away (phones on different versions
+  can't play together). On the website it is absent and nothing changes.
+- `window.rcoiBack` (`client/src/platform/appExit.ts`) passes the phone's Back button or back swipe to the game,
+  which asks "Close RCOI?" (`components/ExitConfirm.tsx`) instead of closing; Back again or **Stay** dismisses it.
+  During a game the first Back leaves fullscreen, as before.
 
-Change either interface only together with the bridge in the Android repo.
+Change any of these interfaces only together with its bridge in the Android repo.

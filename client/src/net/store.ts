@@ -19,6 +19,7 @@ import {
 } from '@rcoi/shared';
 import { create } from 'zustand';
 import { type LogEntry, describeEvent, setPileTypes } from '../game/describe';
+import { useAppUpdate } from '../platform/appUpdate';
 import { getLanBridge, lanUrl } from '../platform/lan';
 import { lanLink } from './lanLink';
 import { lanMode, nameStore, onLink, request, sessionStore, setLink } from './socket';
@@ -72,8 +73,11 @@ interface Store {
   closedReason: string | null;
   peekOwn: boolean;
   busy: boolean;
-  /** Set while this phone hosts a Nearby game (Android app): addresses for joining by hand. */
-  lanHosting: { port: number; addresses: string[] } | null;
+  /**
+   * Set while this phone hosts a Nearby game (Android app): addresses for joining by hand.
+   * `botsOnly`: this app is outdated, so the game isn't announced, shows no room code and takes no other phones.
+   */
+  lanHosting: { port: number; addresses: string[]; botsOnly: boolean } | null;
 }
 
 export const useStore = create<Store>(() => ({
@@ -159,23 +163,27 @@ export const commands = {
     set({ session: null, room: null });
     await endNearby();
   },
-  /** Android app: host a Nearby game on this phone, and take the first seat. */
+  /**
+   * Android app: host a Nearby game on this phone, and take the first seat. An outdated app (Play
+   * has a newer version) hosts a bots-only game instead.
+   */
   async hostNearby(name: string): Promise<Ack<{ session: SessionInfo }>> {
     const bridge = getLanBridge();
     if (!bridge) return { ok: false, error: 'Nearby play is only in the Android app.' };
+    const botsOnly = useAppUpdate.getState().outdated;
     nameStore.save(name);
     set({ busy: true });
     try {
       const { startLanHost, stopLanHost } = await import('./lanHost');
-      const hosting = await startLanHost(bridge);
-      set({ lanHosting: { port: hosting.port, addresses: hosting.addresses } });
+      const hosting = await startLanHost(bridge, undefined, { botsOnly });
+      set({ lanHosting: { port: hosting.port, addresses: hosting.addresses, botsOnly } });
       setLink(lanLink(hosting.url));
       const res = (await waitConnected())
         ? await commands.create(name)
         : ({ ok: false, error: 'Could not start the game on this phone.' } as const);
       if (res.ok) {
         // Discovery is a convenience: players can still join by address if announcing fails.
-        bridge.advertise({ name: name.trim(), code: res.session.code, port: hosting.port }).catch(() => {});
+        if (!botsOnly) bridge.advertise({ name: name.trim(), code: res.session.code, port: hosting.port }).catch(() => {});
       } else {
         setLink(null);
         await stopLanHost();

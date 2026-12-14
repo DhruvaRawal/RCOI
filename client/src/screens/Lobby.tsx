@@ -6,6 +6,7 @@ import { Avatar } from '../components/Avatar';
 import { RulesPanel } from '../components/Panels';
 import { lanMode } from '../net/socket';
 import { commands, toast, useStore } from '../net/store';
+import { showUpdatePrompt } from '../platform/appUpdate';
 
 export function Lobby({ room }: { room: RoomView }) {
   const isHost = room.hostId === room.you;
@@ -27,11 +28,26 @@ export function Lobby({ room }: { room: RoomView }) {
   return (
     <div className="lobby">
       <div className="lobby__panel panel">
-        <p className="muted small lobby__eyebrow">Room code</p>
-        <button className="lobby__code display" onClick={() => copy(room.code)} title="Copy the room code">
-          {room.code}
-        </button>
-        {!lanMode ? (
+        {lanHosting?.botsOnly ? (
+          <>
+            <p className="muted small lobby__eyebrow">Bots only</p>
+            <p className="small home__notice" role="note">
+              This app isn't the latest version, so you can only play with bots.{' '}
+              <button className="linklike" onClick={showUpdatePrompt}>
+                Update RCOI
+              </button>{' '}
+              to play with friends.
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="muted small lobby__eyebrow">Room code</p>
+            <button className="lobby__code display" onClick={() => copy(room.code)} title="Copy the room code">
+              {room.code}
+            </button>
+          </>
+        )}
+        {lanHosting?.botsOnly ? null : !lanMode ? (
           <p className="muted small">
             Share the code, or{' '}
             <button className="linklike" onClick={() => copy(link)}>
