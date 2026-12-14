@@ -41,6 +41,20 @@
   --hand-card-w: clamp(52px, min(7.2vw, 15vh), 104px);
   --pile-card-w: clamp(40px, min(6.6vw, 11.5vh), 112px);
   --seat-avatar: clamp(40px, min(5.4vw, 9vh), 72px);
+
+  /* The phone's own edges. env() gives the system bars and the camera cutout (the page is drawn
+     under them: viewport-fit=cover); rounded screen corners aren't reported, so phones in
+     landscape keep controls this far from them (game.css). Zero on desktops. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --corner-x: 0px;
+  --corner-y: 0px;
+  --edge-top: max(var(--safe-top), var(--corner-y));
+  --edge-right: max(var(--safe-right), var(--corner-x));
+  --edge-bottom: max(var(--safe-bottom), var(--corner-y));
+  --edge-left: max(var(--safe-left), var(--corner-x));
 }
 
 * {
@@ -257,7 +271,7 @@ button {
   display: grid;
   place-items: center;
   z-index: 50;
-  padding: 16px;
+  padding: max(16px, var(--edge-top)) max(16px, var(--edge-right)) max(16px, var(--edge-bottom)) max(16px, var(--edge-left));
 }
 .modal {
   max-width: min(640px, 100%);

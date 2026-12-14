@@ -35,7 +35,7 @@ export function Winner({ room, view }: { room: RoomView; view: PlayerView }) {
         winner &&
         seat && (
           <div className="winner__hero">
-            <Avatar avatar={seat.avatar} color={seat.color} name={seat.name} size="112px" />
+            <Avatar avatar={seat.avatar} color={seat.color} name={seat.name} size="var(--winner-avatar, 112px)" />
             <p className="winner__name display">{winner.player === view.you ? 'You win!' : `${nameOf(winner.player)} wins!`}</p>
             <p className="winner__text">{winReasonText(winner.reason)}</p>
           </div>

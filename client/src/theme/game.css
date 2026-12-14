@@ -178,6 +178,8 @@
   display: grid;
   grid-template-rows: var(--topbar-h) minmax(0, 1fr) auto;
   overflow: hidden;
+  /* Under the system bars, when they show (the bars' own backgrounds still reach the screen edges). */
+  padding: var(--safe-top) 0 var(--safe-bottom);
 }
 
 .topbar {
@@ -185,7 +187,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 12px;
+  padding: 0 max(12px, var(--edge-right)) 0 max(12px, var(--edge-left));
   background: linear-gradient(180deg, rgba(20, 7, 10, 0.9), rgba(42, 12, 16, 0.75));
   border-bottom: 1px solid rgba(210, 166, 70, 0.4);
   min-width: 0;
@@ -228,6 +230,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
+  /* Clear of a camera cutout on the side. */
+  margin: 0 var(--safe-right) 0 var(--safe-left);
 }
 .game.has-log .game__main {
   grid-template-columns: minmax(0, 1fr) clamp(220px, 22vw, 300px);
@@ -685,7 +689,7 @@
   display: flex;
   align-items: stretch;
   gap: 12px;
-  padding: 6px 12px 8px;
+  padding: 6px max(12px, var(--edge-right)) max(8px, var(--edge-bottom)) max(12px, var(--edge-left));
   background: linear-gradient(180deg, rgba(42, 12, 16, 0.65), rgba(20, 7, 10, 0.95));
   border-top: 1px solid rgba(210, 166, 70, 0.45);
   min-width: 0;
@@ -1157,8 +1161,27 @@
   overflow-y: auto;
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: max(16px, var(--edge-top)) max(16px, var(--edge-right)) max(16px, var(--edge-bottom)) max(16px, var(--edge-left));
   position: relative;
+}
+/* These only group things for the phone-in-landscape layout (end of this file); otherwise the
+   panel lays out their children directly, the portraits last. */
+.home__brand,
+.home__body,
+.lobby__info,
+.lobby__roster {
+  display: contents;
+}
+.home__court {
+  order: 1;
+}
+.home__fields {
+  display: flex;
+  gap: 8px;
+}
+.home__fields .field {
+  flex: 1;
+  min-width: 0;
 }
 .home__art {
   position: absolute;
@@ -1447,9 +1470,9 @@
   }
   .game.has-log .log {
     position: fixed;
-    right: 8px;
-    top: calc(var(--topbar-h) + 6px);
-    bottom: 8px;
+    right: max(8px, var(--edge-right));
+    top: calc(var(--safe-top) + var(--topbar-h) + 6px);
+    bottom: max(8px, var(--edge-bottom));
     width: min(320px, 80vw);
     margin: 0;
     z-index: 30;
@@ -1543,7 +1566,7 @@
     font-size: 9px;
   }
   .game__bottom {
-    padding: 2px 8px 4px;
+    padding: 2px max(8px, var(--edge-right)) max(4px, var(--edge-bottom)) max(8px, var(--edge-left));
     gap: 8px;
   }
   .hand__label {
@@ -1676,4 +1699,173 @@
 .home__nearby-game {
   justify-content: space-between;
   gap: 12px;
+}
+
+/* ==========================================================================
+   Phones in landscape: every screen fits without scrolling
+   ========================================================================== */
+
+/* Rounded screen corners aren't in env(): keep the game's bars and the pages clear of them. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 560px) {
+  :root {
+    --corner-x: 20px;
+    --corner-y: 6px;
+  }
+}
+
+/* Home and lobby: two columns side by side instead of one tall one. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .home,
+  .lobby {
+    padding: max(8px, var(--edge-top)) max(12px, var(--edge-right)) max(8px, var(--edge-bottom)) max(12px, var(--edge-left));
+  }
+  .home__panel {
+    width: min(780px, 100%);
+    flex-direction: row;
+    align-items: center;
+    gap: 22px;
+  }
+  .home__brand,
+  .home__body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .home__brand {
+    flex: 0 0 34%;
+    gap: 6px;
+  }
+  .home__body {
+    flex: 1;
+    gap: 8px;
+    padding-left: 22px;
+    border-left: 1px solid rgba(210, 166, 70, 0.35);
+  }
+  .home__divider,
+  .home__body .error-text:empty {
+    display: none;
+  }
+  .home__body .error-text {
+    margin: 0;
+  }
+  .home__title {
+    font-size: 2.6rem;
+  }
+  .home__subtitle {
+    font-size: 1.1rem;
+    margin: 0;
+  }
+  .home__court {
+    order: 0;
+    margin-top: 6px;
+    gap: 6px;
+  }
+  .home__face {
+    width: 32px;
+    height: 32px;
+  }
+  .home__choice {
+    padding: 0.6em 1em;
+  }
+  .home__choice-title {
+    font-size: 1.15rem;
+  }
+  .home__form {
+    gap: 7px;
+  }
+  .home__page-title {
+    font-size: 1.1rem;
+    margin: 0;
+  }
+  .home__form .field {
+    gap: 2px;
+  }
+  .home__form .input {
+    padding: 0.4em 0.7em;
+    font-size: 1rem;
+  }
+
+  .lobby__panel {
+    --lobby-avatar: 34px;
+    width: min(860px, 100%);
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-areas:
+      'info roster'
+      'actions roster';
+    column-gap: 22px;
+    align-items: center;
+  }
+  .lobby__info {
+    grid-area: info;
+    align-self: end;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .lobby__info p {
+    margin: 0;
+  }
+  .lobby__roster {
+    grid-area: roster;
+    display: block;
+    padding-left: 22px;
+    border-left: 1px solid rgba(210, 166, 70, 0.35);
+  }
+  .lobby__divider {
+    display: none;
+  }
+  .lobby__actions {
+    grid-area: actions;
+    align-self: start;
+    margin-top: 12px;
+  }
+  .lobby__code {
+    font-size: 2.2rem;
+  }
+  .lobby__heading {
+    font-size: 1.05rem;
+    margin: 0 0 6px;
+  }
+  .lobby__seats {
+    gap: 4px;
+  }
+  .lobby__seat,
+  .lobby__add {
+    gap: 10px;
+    padding: 3px 8px;
+  }
+  .lobby__seat--addable {
+    padding: 0;
+  }
+  .lobby__seat--empty,
+  .lobby__add {
+    min-height: 40px;
+  }
+  .lobby__empty-dot {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* The winner's portrait and name, smaller so the result fits a phone in landscape. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .winner {
+    --winner-avatar: 72px;
+  }
+  .winner__name {
+    font-size: 1.5rem;
+  }
+}
+
+/* Host and Join pages on a phone in landscape: Back sits beside the page title, freeing a row. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .home__form {
+    position: relative;
+  }
+  .home__form .home__link {
+    position: absolute;
+    top: -2px;
+    left: 0;
+  }
 }

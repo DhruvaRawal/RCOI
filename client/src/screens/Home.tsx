@@ -85,118 +85,126 @@ export function Home() {
         <Card kind="bluff" type="RAJA" width="min(18vw, 170px)" previewable={false} className="home__card home__card--c" />
         <Card kind="bluff" type="VIDUSHAKA" width="min(16vw, 150px)" previewable={false} className="home__card home__card--r" />
       </div>
+      {/* Brand and body: stacked, or side by side on a phone in landscape (game.css). */}
       <div className="home__panel panel">
-        <h1 className="home__title">RCOI</h1>
-        <p className="home__subtitle display">Royal Courts of India</p>
-        <p className="muted small home__tag">A game of bluffing for 2–5 courtiers. Each player uses their own device.</p>
-        <hr className="ornament" />
-        {closedReason && <p className="error-text">{closedReason}</p>}
-        {online && !connected && <p className="muted small">Connecting to the court…</p>}
-
-        {page === 'choose' && (
-          <div className="home__choices">
-            <button className="btn btn--gold home__choice" onClick={() => go('host')}>
-              <span className="home__choice-title">Host a game</span>
-              <span className="home__choice-sub">
-                {online
-                  ? 'Create a room and invite friends or bots'
-                  : outdated
-                    ? 'On this phone, with bots only until you update'
-                    : 'On this phone, for players on the same Wi-Fi or hotspot'}
+        <div className="home__brand">
+          <h1 className="home__title">RCOI</h1>
+          <p className="home__subtitle display">Royal Courts of India</p>
+          <p className="muted small home__tag">A game of bluffing for 2–5 courtiers. Each player uses their own device.</p>
+          <div className="home__court" aria-hidden="true">
+            {[0, 1, 4, 5, 6].map((i) => (
+              <span key={i} className="home__face">
+                <PortraitSvg index={i} />
               </span>
-            </button>
-            <button
-              className={`btn home__choice${outdated ? ' is-locked' : ''}`}
-              aria-disabled={outdated}
-              onClick={() => (outdated ? showUpdatePrompt() : go('join'))}
-            >
-              <span className="home__choice-title">Join a game</span>
-              <span className="home__choice-sub">
-                {outdated ? 'Update the app to join games' : online ? 'Enter a room code from a friend' : 'Find a game on this Wi-Fi or hotspot'}
-              </span>
-            </button>
+            ))}
           </div>
-        )}
+        </div>
+        <hr className="ornament home__divider" />
+        <div className="home__body">
+          {closedReason && <p className="error-text">{closedReason}</p>}
+          {online && !connected && <p className="muted small">Connecting to the court…</p>}
 
-        {page === 'host' && (
-          <form onSubmit={create} className="home__form">
-            <h2 className="home__page-title">Host a game</h2>
-            {nameField}
-            <button className="btn btn--gold home__wide" disabled={!ready}>
-              {online ? 'Create a room' : 'Host on this phone'}
-            </button>
-            {outdated ? (
-              <p className="small home__notice" role="note">
-                This app isn't the latest version, so you can only play with bots. Update RCOI from Google Play to play with friends.
-              </p>
-            ) : (
-              !online && (
-                <p className="small muted home__hint">
-                  Other players join from their own phones on the same Wi-Fi or hotspot. Keep RCOI open on this phone until the game ends.
+          {page === 'choose' && (
+            <div className="home__choices">
+              <button className="btn btn--gold home__choice" onClick={() => go('host')}>
+                <span className="home__choice-title">Host a game</span>
+                <span className="home__choice-sub">
+                  {online
+                    ? 'Create a room and invite friends or bots'
+                    : outdated
+                      ? 'On this phone, with bots only until you update'
+                      : 'On this phone, for players on the same Wi-Fi or hotspot'}
+                </span>
+              </button>
+              <button
+                className={`btn home__choice${outdated ? ' is-locked' : ''}`}
+                aria-disabled={outdated}
+                onClick={() => (outdated ? showUpdatePrompt() : go('join'))}
+              >
+                <span className="home__choice-title">Join a game</span>
+                <span className="home__choice-sub">
+                  {outdated ? 'Update the app to join games' : online ? 'Enter a room code from a friend' : 'Find a game on this Wi-Fi or hotspot'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {page === 'host' && (
+            <form onSubmit={create} className="home__form">
+              <h2 className="home__page-title">Host a game</h2>
+              {nameField}
+              <button className="btn btn--gold home__wide" disabled={!ready}>
+                {online ? 'Create a room' : 'Host on this phone'}
+              </button>
+              {outdated ? (
+                <p className="small home__notice" role="note">
+                  This app isn't the latest version, so you can only play with bots. Update RCOI from Google Play to play with friends.
                 </p>
-              )
-            )}
-            <button type="button" className="btn btn--ghost btn--small home__link" onClick={() => go('choose')}>
-              ← Back
-            </button>
-          </form>
-        )}
+              ) : (
+                !online && (
+                  <p className="small muted home__hint">
+                    Other players join from their own phones on the same Wi-Fi or hotspot. Keep RCOI open on this phone until the game ends.
+                  </p>
+                )
+              )}
+              <button type="button" className="btn btn--ghost btn--small home__link" onClick={() => go('choose')}>
+                ← Back
+              </button>
+            </form>
+          )}
 
-        {page === 'join' && (
-          <form onSubmit={join} className="home__form">
-            <h2 className="home__page-title">Join a game</h2>
-            {nameField}
-            {!online && <NearbyGames disabled={!ready} onJoin={joinFound} />}
-            {!online && <p className="small muted home__hint">Not listed? Join with the address and code on the host's screen:</p>}
-            {!online && (
-              <label className="field">
-                Host address
-                <input
-                  enterKeyHint="done"
-                  onKeyDown={doneOnEnter}
-                  className="input"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="192.168.1.5:8787"
-                  inputMode="url"
-                  autoComplete="off"
-                />
-              </label>
-            )}
-            <label className="field">
-              Room code
-              <input
-                enterKeyHint="done"
-                onKeyDown={doneOnEnter}
-                className="input input--code"
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="CODE"
-                maxLength={8}
-                autoComplete="off"
-              />
-            </label>
-            <button className="btn home__wide" disabled={!ready || code.trim().length < 3 || (!online && !address.trim())}>
-              Join the room
-            </button>
-            <p className="small muted home__hint">
-              Rejoining? Enter the same room code and the same name you used before.
-            </p>
-            <button type="button" className="btn btn--ghost btn--small home__link" onClick={() => go('choose')}>
-              ← Back
-            </button>
-          </form>
-        )}
+          {page === 'join' && (
+            <form onSubmit={join} className="home__form">
+              <h2 className="home__page-title">Join a game</h2>
+              {nameField}
+              {!online && <NearbyGames disabled={!ready} onJoin={joinFound} />}
+              {!online && <p className="small muted home__hint">Not listed? Join with the address and code on the host's screen:</p>}
+              {/* Address and code share a row, so the page fits a phone in landscape. */}
+              <div className="home__fields">
+                {!online && (
+                  <label className="field">
+                    Host address
+                    <input
+                      enterKeyHint="done"
+                      onKeyDown={doneOnEnter}
+                      className="input"
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="192.168.1.5:8787"
+                      inputMode="url"
+                      autoComplete="off"
+                    />
+                  </label>
+                )}
+                <label className="field">
+                  Room code
+                  <input
+                    enterKeyHint="done"
+                    onKeyDown={doneOnEnter}
+                    className="input input--code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    placeholder="CODE"
+                    maxLength={8}
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
+              <button className="btn home__wide" disabled={!ready || code.trim().length < 3 || (!online && !address.trim())}>
+                Join the room
+              </button>
+              <p className="small muted home__hint">
+                Rejoining? Enter the same room code and the same name you used before.
+              </p>
+              <button type="button" className="btn btn--ghost btn--small home__link" onClick={() => go('choose')}>
+                ← Back
+              </button>
+            </form>
+          )}
 
-        <p className="error-text" role="alert">
-          {error}
-        </p>
-        <div className="home__court" aria-hidden="true">
-          {[0, 1, 4, 5, 6].map((i) => (
-            <span key={i} className="home__face">
-              <PortraitSvg index={i} />
-            </span>
-          ))}
+          <p className="error-text" role="alert">
+            {error}
+          </p>
         </div>
       </div>
     </div>
