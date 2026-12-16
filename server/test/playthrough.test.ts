@@ -80,9 +80,6 @@ function checkNoLeaks(state: { cards: Record<string, unknown> }) {
           if (card.ownType) expect(card.owner === me && card.isTop && !card.faceUp).toBe(true);
         }
       }
-      if (u.view.lastChallenge && u.view.lastChallenge.matched && u.view.lastChallenge.challenger !== me) {
-        expect(u.view.lastChallenge.challengerCardType).toBeNull();
-      }
     }
     expect(updates).toBeGreaterThan(3);
   }

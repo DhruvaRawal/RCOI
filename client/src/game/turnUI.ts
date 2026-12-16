@@ -5,6 +5,7 @@
  */
 import {
   ABILITY_CARDS,
+  PLAY_DONE,
   type AbilityOption,
   type CardId,
   type PileId,
@@ -86,7 +87,7 @@ export function clickHandCard(v: PlayerView, mode: Mode, cardId: CardId, notice:
   if (mode.kind === 'play' && mode.cardId === cardId) return resetMode();
   const option = legal.play.find((o) => o.cardId === cardId);
   if (!option || option.pileIds.length === 0) {
-    return notice(legal.playNotice ?? (legal.mainDone ? legal.draw.reason : null) ?? 'That card cannot be played now.');
+    return notice(legal.playNotice ?? (legal.used.play ? PLAY_DONE : null) ?? 'That card cannot be played now.');
   }
   setMode({ kind: 'play', cardId, pileId: null });
 }
@@ -248,7 +249,7 @@ export function handCardUI(v: PlayerView, mode: Mode, cardId: CardId) {
     clickable: true,
     selected: mode.kind === 'play' && mode.cardId === cardId,
     highlight: null,
-    dimmed: !playable && legal.play.length === 1 && !legal.mainDone,
+    dimmed: !playable && legal.play.length === 1 && !legal.used.play,
   };
 }
 

@@ -40,7 +40,7 @@ Set `PORT` to use another port.
 ### Tests
 
 ```powershell
-npm test            # rules engine + server + Nearby play (about 230 tests)
+npm test            # rules engine + server + Nearby play (about 235 tests)
 npm run typecheck   # all three packages
 ```
 
@@ -68,9 +68,10 @@ their own player view, so they never see hidden cards:
 - **Easy** plays random legal moves.
 - **Medium** plays honestly when it can, gets rid of Vidushaka early, keeps a card that can finish
   the game, challenges players who are close to winning and uses its abilities sensibly.
+  With one or two cards and none that can finish the game, it draws first and then plays.
 - **Hard** also counts the cards it can account for, to judge how likely a card is a bluff. It
   challenges more readily than Medium, since a wrong challenge costs only one card. Over 400 seeded
-  two-player games it beat Medium about 81% of the time and Easy about 97%.
+  two-player games it beat Medium about 84% of the time and Easy about 99%.
 
 Strategies are in `shared/src/bots/strategy.ts`. The bot "thinking" delay is
 `timers.botMinMs` / `botMaxMs` in `config.ts`.
@@ -213,14 +214,15 @@ The rules follow the build prompt. Decisions made with you:
 | Own face-down cards | Hidden by default; the **My top cards** toggle shows only your current top cards, only to you. |
 | Ability discard | Face-up stack showing the top card and a count; not browsable. |
 | Chikitsaka window | Opens whenever the caught bluffer holds **any** ability card, so the pause doesn't reveal a Chikitsaka. |
-| A turn | **Play or draw one card**, plus one optional challenge and any number of abilities, in any order. The turn ends by itself after the card when nothing optional is left, otherwise with **End turn**. Holding any ability card counts as something left, so the pause doesn't reveal a Chikitsaka. |
+| A turn | **Play a card, draw a card, or both** (once each; at least one is needed to end the turn), plus one optional challenge and any number of abilities, in any order. The turn ends with **End turn**, or by itself when nothing is left to do. Holding any ability card counts as something left, so the pause doesn't reveal a Chikitsaka. |
+| Challenge reveal | **Every player sees both cards**, the challenged card and the challenger card, whoever wins. This replaces ruling 10. |
 | Failed challenge | The challenger keeps their card and draws 1. The challenged player gives nothing. |
 | Ties | Same type as a mismatched target: the **challenger wins**. |
 | Vidushaka | Can never be the last card: not played, and not given away after winning a challenge (the challenger keeps it; the rest of the penalty applies). |
 | Disconnects | 5 s timers after 2 min away; host can end the game. |
 | Defaults | Lazy deck reshuffle (when a draw is needed); Dandanayaka disabled when nothing can be drawn; a forced single-card give resolves automatically; rematch keeps seats; joining a finished room before a rematch is allowed. |
 
-Rulings 1–11 are in `shared/src/engine/rulings.ts`, one function each. The ones with an
+Rulings 1–9 and 11 are in `shared/src/engine/rulings.ts`, one function each. The ones with an
 obvious alternative are switches in `shared/src/config.ts` (`GameConfig.rulings`):
 `tieWinner`, `mahamantriExchangesAbilities`, `dandanayakaDrawCount`,
 `chikitsakaChallengerDrawsAbility`, `reactionWindow`, `uncoveredCardRegainsMeeple`,

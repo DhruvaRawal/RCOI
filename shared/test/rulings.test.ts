@@ -379,7 +379,7 @@ describe('covered card handling', () => {
       piles: [{ type: 'RAJA', stack: [{ type: 'YODHA', owner: 'B' }] }, ...BASE_PILES],
       current: 'A',
     });
-    const r = act(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p1' });
+    const r = turn(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p1' });
     expect(r.state.piles[0].stack[0].covered).toBe(true);
     expect(top(r.state, 'p1').owner).toBe('A');
     expect(getLegalActions(r.state, 'B').challenge.pileIds).toEqual(['p1']);

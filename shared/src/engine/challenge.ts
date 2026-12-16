@@ -20,9 +20,8 @@ import {
   requireInHand,
   returnTargetToOwner,
   topOf,
-  visibleCard,
 } from './ops';
-import { canBeLastCard, isChallengerCardPublic, judgeChallenge } from './rulings';
+import { canBeLastCard, judgeChallenge } from './rulings';
 import { continueTurn } from './turn';
 import { type CardId, type ChallengeRecord, type PileId, type PlayerId, fail } from './types';
 
@@ -63,23 +62,21 @@ export function startChallenge(ctx: Ctx, challenger: PlayerId, pileId: PileId, c
   };
   s.lastChallenge = rec;
 
-  ctx.emit(
-    {
-      type: 'CHALLENGE',
-      challengeId: rec.id,
-      challenger,
-      challenged: rec.challenged,
-      pileId,
-      pileType: pile.type,
-      placementId: top.id,
-      targetType,
-      matched: rec.matched,
-      challengerWon: rec.challengerWon,
-      reason: rec.reason,
-      ...(isChallengerCardPublic(rec) ? { challengerCardType } : {}),
-    },
-    { [challenger]: { cards: [visibleCard(s, cardId)] } },
-  );
+  // Both cards are shown to everyone, whatever the result.
+  ctx.emit({
+    type: 'CHALLENGE',
+    challengeId: rec.id,
+    challenger,
+    challenged: rec.challenged,
+    pileId,
+    pileType: pile.type,
+    placementId: top.id,
+    targetType,
+    challengerCardType,
+    matched: rec.matched,
+    challengerWon: rec.challengerWon,
+    reason: rec.reason,
+  });
 
   if (!rec.challengerWon) {
     // Challenger loses: keeps their card and draws 1. The challenged player gives nothing.

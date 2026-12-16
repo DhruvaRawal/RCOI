@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getLegalActions } from '../src/engine/legal';
-import { toPlayerView } from '../src/engine/view';
+import { filterEvents, toPlayerView } from '../src/engine/view';
 import { buildScenario, handCard } from '../src/testing/scenario';
 import { act, eventTypes, pile, player, reject, top, turn } from './helpers';
 
@@ -37,7 +37,7 @@ describe('challenger loses (target matches its pile)', () => {
     expect(player(r.state, 'B').hand).toEqual(player(s, 'B').hand);
     expect(r.state.pending).toBeNull();
     expect(eventTypes(r.events)).toEqual(['CHALLENGE', 'CARDS_DRAWN']);
-    expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'turn', mainDone: false });
+    expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'turn', used: { play: false, draw: false } });
   });
 
   it('the revealed target stays face up without a meeple and can never be challenged again there', () => {
@@ -106,7 +106,7 @@ describe('challenger wins (bluff caught)', () => {
     r = turn(r.state, 'A', { type: 'DRAW' });
     expect(getLegalActions(r.state, 'B').challenge.pileIds).not.toContain('p1');
     // A new card on the pile is challengeable again.
-    r = act(r.state, 'B', { type: 'PLAY', cardId: handCard(r.state, 'B', 'GAJADHYAKSHA'), pileId: 'p1' });
+    r = turn(r.state, 'B', { type: 'PLAY', cardId: handCard(r.state, 'B', 'GAJADHYAKSHA'), pileId: 'p1' });
     expect(getLegalActions(r.state, 'C').challenge.pileIds).toContain('p1');
   });
 
@@ -117,7 +117,7 @@ describe('challenger wins (bluff caught)', () => {
     r = act(r.state, 'A', { type: 'GIVE', cardId: handCard(r.state, 'A', 'SENAPATI') });
     expect(player(r.state, 'B').hand).toContain(target);
     r = turn(r.state, 'A', { type: 'DRAW' });
-    r = act(r.state, 'B', { type: 'PLAY', cardId: target, pileId: 'p2' });
+    r = turn(r.state, 'B', { type: 'PLAY', cardId: target, pileId: 'p2' });
     expect(top(r.state, 'p2')).toMatchObject({ card: target, challenged: false, faceUp: false });
     expect(getLegalActions(r.state, 'C').challenge.pileIds).toContain('p2');
   });
@@ -157,12 +157,16 @@ describe('challenge eligibility', () => {
     );
   });
 
-  it('only the challenger card type is public when it decided the result', () => {
-    const lose = act(setup('RAJA'), 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(setup('RAJA'), 'A', 'SENAPATI') });
-    expect(toPlayerView(lose.state, 'C').lastChallenge!.challengerCardType).toBeNull();
-    expect(toPlayerView(lose.state, 'A').lastChallenge!.challengerCardType).toBe('SENAPATI');
-    const s = setup('YODHA');
-    const win = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'RAJA') });
-    expect(toPlayerView(win.state, 'C').lastChallenge!.challengerCardType).toBe('RAJA');
+  it.each([
+    ['honest, so the challenger loses', 'RAJA', 'SENAPATI'],
+    ['a bluff, so the challenger wins', 'YODHA', 'RAJA'],
+  ] as const)('every player sees both cards when the target is %s', (_name, target, card) => {
+    const s = setup(target);
+    const r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', card) });
+    for (const viewer of ['A', 'B', 'C']) {
+      const shown = { targetType: target, challengerCardType: card };
+      expect(toPlayerView(r.state, viewer).lastChallenge).toMatchObject(shown);
+      expect(filterEvents(r.events, viewer)[0]).toMatchObject({ type: 'CHALLENGE', ...shown });
+    }
   });
 });

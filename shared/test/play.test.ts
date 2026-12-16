@@ -32,7 +32,7 @@ describe('play a card', () => {
 
   it('allows an honest play and a bluff, both face down', () => {
     let s = threePlayers();
-    s = act(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: pileOf(s, 'RAJA') }).state;
+    s = turn(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: pileOf(s, 'RAJA') }).state;
     expect(top(s, 'p1')).toMatchObject({ owner: 'A', faceUp: false });
     s = act(s, 'B', { type: 'PLAY', cardId: handCard(s, 'B', 'YODHA'), pileId: pileOf(s, 'RAJA') }).state; // bluff
     expect(top(s, 'p1')).toMatchObject({ owner: 'B', faceUp: false });
@@ -40,13 +40,13 @@ describe('play a card', () => {
 
   it('allows Vidushaka (which has no pile) face down on any pile - always a bluff', () => {
     const s = threePlayers();
-    const r = act(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'VIDUSHAKA'), pileId: 'p3' });
+    const r = turn(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'VIDUSHAKA'), pileId: 'p3' });
     expect(top(r.state, 'p3').faceUp).toBe(false);
   });
 
   it('puts the meeple on the new card; the covered card loses it permanently; count shows played cards', () => {
     let s = threePlayers();
-    s = act(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p1' }).state;
+    s = turn(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p1' }).state;
     let v = toPlayerView(s, 'C').piles[0];
     expect(v.count).toBe(1);
     expect(v.cards[0]).toMatchObject({ owner: 'A', meeple: true, challengeable: true, isTop: true });
@@ -61,7 +61,7 @@ describe('play a card', () => {
 
   it('passes the turn clockwise', () => {
     let s = threePlayers();
-    s = act(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p1' }).state;
+    s = turn(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p1' }).state;
     expect(s.currentPlayer).toBe('B');
     s = turn(s, 'B', { type: 'PLAY', cardId: handCard(s, 'B', 'RANI'), pileId: 'p2' }).state;
     expect(s.currentPlayer).toBe('C');
@@ -76,15 +76,10 @@ describe('play a card', () => {
     expect(reject(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p9' })).toBe('UNKNOWN_PILE');
   });
 
-  it('allows exactly one play or draw per turn', () => {
-    let s = threePlayers();
-    s = act(s, 'A', { type: 'DRAW' }).state;
-    expect(reject(s, 'A', { type: 'DRAW' })).toBe('NOT_YOUR_TURN');
-  });
 });
 
 describe('draw a card', () => {
-  it('draws one bluffing card instead of playing', () => {
+  it('draws one bluffing card, and the turn goes on', () => {
     const s = threePlayers();
     const deckBefore = s.bluffDeck.length;
     const topCard = s.bluffDeck[s.bluffDeck.length - 1];
@@ -92,7 +87,7 @@ describe('draw a card', () => {
     expect(player(r.state, 'A').hand).toHaveLength(4);
     expect(player(r.state, 'A').hand).toContain(topCard);
     expect(r.state.bluffDeck).toHaveLength(deckBefore - 1);
-    expect(r.state.currentPlayer).toBe('B');
+    expect(r.state.currentPlayer).toBe('A');
     const drawn = r.events.find((e) => e.type === 'CARDS_DRAWN')!;
     expect(drawn).toMatchObject({ player: 'A', deck: 'bluff', count: 1 });
     expect(drawn.secret!.A.cards![0].id).toBe(topCard);

@@ -69,7 +69,16 @@ describe('last card', () => {
     expect(player(r.state, 'A').hand).toEqual([vidushaka]);
     expect(player(r.state, 'A').abilities).toHaveLength(1);
     expect(player(r.state, 'B').hand).toHaveLength(4); // own 2 + card back + drawn
-    expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'turn', mainDone: false });
+    expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'turn', used: { play: false, draw: false } });
+  });
+
+  it('Vidushaka can be played face down after drawing a second card in the same turn', () => {
+    const s = lastCard('VIDUSHAKA');
+    let r = act(s, 'A', { type: 'DRAW' });
+    r = act(r.state, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'VIDUSHAKA'), pileId: 'p2' });
+    expect(top(r.state, 'p2')).toMatchObject({ owner: 'A', faceUp: false, lastCard: false });
+    expect(player(r.state, 'A').hand).toHaveLength(1);
+    expect(r.state.winner).toBeNull();
   });
 
   it('no matching pile: cannot be played, other actions stay available and the reason is explained', () => {

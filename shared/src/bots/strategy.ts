@@ -5,7 +5,8 @@
  *  easy   - random legal moves
  *  medium - plays honestly when it can, gets rid of Vidushaka early (it can never be the last card), keeps a
  *           card that can finish, challenges players close to winning, uses abilities, gives away its
- *           least useful card. Challenging and abilities are extras: the turn still needs a play or a draw
+ *           least useful card. The turn needs a play or a draw; it draws as well as
+ *           plays only when that can bring a card that finishes the game
  *  hard   - medium + counts the cards it can account for to estimate how likely a played card is a bluff
  *           and which challenger card most likely wins
  */
@@ -65,6 +66,11 @@ export const BOT_TUNING = {
   urgency: [0.2, 0.1],
   /** Extra eagerness when stuck on an unplayable last card: winning a challenge gives it away and wins. */
   stuckBonus: 0.25,
+  /**
+   * From this hand size down, draw before bluffing when no card in hand can finish the game.
+   * Higher values make games between bots stall: draw + play swaps cards but never shrinks the hand.
+   */
+  drawFirstAt: 2,
   /** From this hand size down, hold on to the only card that can finish the game. */
   keepFinisherAt: 3,
 };
@@ -152,6 +158,9 @@ function smartAction(view: PlayerView, hard: boolean, memory: BotMemory, rand: (
     const least = (a: PlayOption, b: PlayOption) => keepValue(view, cardType(view, a.cardId)) - keepValue(view, cardType(view, b.cardId));
     const honest = playable.filter((o) => pileOf.has(cardType(view, o.cardId))).sort(least)[0];
     if (honest) return { type: 'PLAY', cardId: honest.cardId, pileId: pileOf.get(cardType(view, honest.cardId))! };
+    // A draw and a play both fit in one turn: with few cards and none that can finish, look for one first.
+    const hasFinisher = view.hand.some((c) => isFinisher(view, c.type));
+    if (legal.draw.allowed && !hasFinisher && myCount <= BOT_TUNING.drawFirstAt) return { type: 'DRAW' };
     if (!unknown) {
       const card = [...playable].sort(least)[0];
       return { type: 'PLAY', cardId: card.cardId, pileId: card.pileIds[Math.floor(rand() * card.pileIds.length)] };
@@ -163,9 +172,10 @@ function smartAction(view: PlayerView, hard: boolean, memory: BotMemory, rand: (
     return { type: 'PLAY', cardId: card.cardId, pileId: [...card.pileIds].sort((a, b) => copies(b) - copies(a))[0] };
   }
 
-  // 6. Can't play: draw. Nothing optional worth doing: end the turn.
-  if (legal.draw.allowed) return { type: 'DRAW' };
+  // 6. Nothing worth doing is left: end the turn (never draw after playing). Stuck on a last card: draw,
+  // which makes it playable.
   if (legal.endTurn.allowed) return { type: 'END_TURN' };
+  if (legal.draw.allowed) return { type: 'DRAW' };
   return null;
 }
 

@@ -40,13 +40,13 @@ describe('server timers', () => {
     for (const c of clients) await c.waitFor(() => !!c.game, 2000, 'game');
     const first = clients.find((c) => c.session!.playerId === clients[0].game!.view.currentPlayer)!;
     const second = clients.find((c) => c !== first)!;
-    // No ability cards and nothing to challenge yet: the first turn ends by itself.
     await first.request('game:action', { type: 'PLAY', cardId: first.game!.view.hand[0].id, pileId: 'p1' });
+    await first.request('game:action', { type: 'END_TURN' });
     await second.waitFor(() => second.game!.view.legal.awaiting === 'turn', 2000, 'second turn');
     expect(await second.request('game:action', { type: 'END_TURN' })).toMatchObject({ ok: false });
-    // The second player could still challenge, so their turn waits after drawing.
+    // The second player could still play or challenge, so their turn waits after drawing.
     await second.request('game:action', { type: 'DRAW' });
-    await second.waitFor(() => second.game!.view.legal.mainDone, 2000, 'drawn');
+    await second.waitFor(() => second.game!.view.legal.used.draw, 2000, 'drawn');
     expect(second.game!.timer!.deadline - second.game!.timer!.startsAt).toBe(700);
     await first.waitFor(() => first.game!.view.legal.awaiting === 'turn', 3000, 'turn ended on time-out');
     expect(second.game!.view.hand).toHaveLength(DEFAULT_CONFIG.handSize + 1); // no second draw
@@ -83,6 +83,7 @@ describe('server timers', () => {
     const second = clients.find((c) => c !== first)!;
     const card = first.game!.view.hand[0].id;
     expect(await first.request('game:action', { type: 'PLAY', cardId: card, pileId: 'p1' })).toMatchObject({ ok: true });
+    expect(await first.request('game:action', { type: 'END_TURN' })).toMatchObject({ ok: true });
     await second.waitFor(() => second.game!.view.legal.challenge.pileIds.includes('p1'), 2000, 'challengeable');
     const res = await second.request('game:action', {
       type: 'CHALLENGE',

@@ -10,7 +10,7 @@
 import type { AbilityType, BluffType } from '../data/cards';
 import { getLegalActions } from './legal';
 import { topOf } from './ops';
-import { isChallengeable, isChallengerCardPublic } from './rulings';
+import { isChallengeable } from './rulings';
 import type {
   CardId,
   ChallengeReason,
@@ -66,8 +66,7 @@ export interface ChallengeView {
   matched: boolean;
   challengerWon: boolean;
   reason: ChallengeReason;
-  /** Only when it decided the result (ruling 10) - or for the challenger themself. */
-  challengerCardType: BluffType | null;
+  challengerCardType: BluffType;
 }
 
 export interface PlayerView {
@@ -155,8 +154,7 @@ export function toPlayerView(s: GameState, viewer: PlayerId): PlayerView {
           matched: lc.matched,
           challengerWon: lc.challengerWon,
           reason: lc.reason,
-          challengerCardType:
-            isChallengerCardPublic(lc) || lc.challenger === viewer ? lc.challengerCardType : null,
+          challengerCardType: lc.challengerCardType,
         }
       : null,
     winner: s.winner ? { ...s.winner } : null,

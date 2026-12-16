@@ -18,14 +18,14 @@ export type NameOf = (id: PlayerId) => string;
 export function challengeVerdict(
   reason: ChallengeReason,
   target: BluffType,
-  challengerCard: BluffType | null | undefined,
+  challengerCard: BluffType,
   pileType: BluffType,
 ): string {
   const t = cardName(target);
-  const c = challengerCard ? cardName(challengerCard) : 'the challenger card';
+  const c = cardName(challengerCard);
   switch (reason) {
     case 'MATCHED':
-      return `It really was a ${t} on the ${cardName(pileType)} pile, so the challenger loses.`;
+      return `It really was a ${t} on the ${cardName(pileType)} pile, so the challenger loses, whatever card they used (${c}).`;
     case 'BEATS':
       return `It was a bluff, and ${c} beats ${t}: the challenger wins.`;
     case 'TIE':
@@ -101,11 +101,10 @@ export function describeEvent(e: VisibleEvent, me: PlayerId, nameOf: NameOf): Lo
       return { ...base, tone: 'info', text: `The ability deck ran out: the discard pile (${e.count}) was shuffled into a new deck.` };
     case 'CHALLENGE': {
       const head = `${who(e.challenger)} challenged ${whose(e.challenged)} card on the ${cardName(e.pileType)} pile: it was a ${cardName(e.targetType)}.`;
-      const cc = e.challengerCardType ?? (e.challenger === me ? (e.mine?.cards?.[0]?.type as BluffType) : null);
       return {
         ...base,
         tone: e.challenger === me ? (e.challengerWon ? 'good' : 'bad') : e.challenged === me ? (e.challengerWon ? 'bad' : 'good') : 'info',
-        text: `${head} ${challengeVerdict(e.reason, e.targetType, cc, e.pileType)}`,
+        text: `${head} ${challengeVerdict(e.reason, e.targetType, e.challengerCardType, e.pileType)}`,
       };
     }
     case 'CARD_GIVEN':

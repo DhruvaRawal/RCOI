@@ -70,11 +70,12 @@ export type Pending =
 export type WinReason = 'LAST_CARD_PLAYED' | 'GAVE_LAST_CARD' | 'RAJ_BHANDARI' | 'EMPTY_HAND';
 
 /**
- * A turn is one play or draw ("main"), plus, in any order and all optional,
- * one challenge and any number of abilities.
+ * A turn is one play, one draw, or both, plus, all optional, one challenge and any number of
+ * abilities. Everything can be done in any order.
  */
 export interface TurnUsed {
-  main: boolean;
+  play: boolean;
+  draw: boolean;
   challenge: boolean;
 }
 
@@ -135,7 +136,7 @@ export interface VisibleCard {
 }
 
 export interface EventSecret {
-  /** Cards this viewer may see because of this event (drawn, received, own play, own challenger card). */
+  /** Cards this viewer may see because of this event (drawn, received, own play). */
   cards?: VisibleCard[];
 }
 
@@ -189,8 +190,7 @@ export type EventBody =
       matched: boolean;
       challengerWon: boolean;
       reason: ChallengeReason;
-      /** Only present when the challenger card decided the result (mismatched target). */
-      challengerCardType?: BluffType;
+      challengerCardType: BluffType;
     }
   | { type: 'CARD_GIVEN'; from: PlayerId; to: PlayerId; auto: boolean }
   /** The winning challenger's only card can't be their last one (Vidushaka), so they keep it. */
@@ -268,8 +268,8 @@ export interface LegalActions {
   playNotice: string | null;
   challenge: { pileIds: PileId[]; reason: string | null };
   draw: { allowed: boolean; reason: string | null };
-  /** The card for this turn has been played or drawn; only optional actions are left. */
-  mainDone: boolean;
+  /** What the current player has already done this turn. */
+  used: TurnUsed;
   endTurn: { allowed: boolean };
   /** One entry per ability card held (usable now or not, with the reason). */
   abilities: AbilityOption[];

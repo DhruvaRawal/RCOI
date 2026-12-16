@@ -5,7 +5,7 @@ export * from './data/players';
 export * from './engine/types';
 export { createGame, type CreateGameOptions } from './engine/setup';
 export { applyAction, applyTimeout } from './engine/reducer';
-export { awaiting, getLegalActions } from './engine/legal';
+export { PLAY_DONE, awaiting, getLegalActions } from './engine/legal';
 export { toPlayerView, filterEvent, filterEvents } from './engine/view';
 export type { PlayerView, PileView, PileCardView, PublicPlayerView, PendingView, ChallengeView } from './engine/view';
 export { assertInvariants } from './engine/invariants';

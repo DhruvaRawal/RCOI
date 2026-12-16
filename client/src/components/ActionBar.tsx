@@ -12,8 +12,8 @@ interface ActionButtonsProps {
 }
 
 /**
- * The turn actions: play or draw, plus the optional challenge and abilities. Once a card has been played or
- * drawn, End turn takes the place of Play and Draw. Disabled actions say why. Lives in the bottom bar.
+ * The turn actions: play and draw (once each), plus the optional challenge and abilities. Once one card has been
+ * played or drawn, End turn takes that button's place. Disabled actions say why. Lives in the bottom bar.
  */
 export function ActionButtons({ view, mode, waitingText, locked, sending, sendNow }: ActionButtonsProps) {
   const legal = view.legal;
@@ -21,6 +21,9 @@ export function ActionButtons({ view, mode, waitingText, locked, sending, sendNo
   const canEnd = legal.endTurn.allowed;
   const canPlay = legal.play.some((o) => o.pileIds.length > 0);
   const usableAbilities = legal.abilities.filter((a) => a.usable);
+  // When the turn may end, only offer the play or draw that is still open.
+  const showPlay = !canEnd || canPlay;
+  const showDraw = !canEnd || legal.draw.allowed;
 
   const playReason = canPlay ? null : (legal.playNotice ?? 'No card can be played.');
   const abilityReason = usableAbilities.length
@@ -33,7 +36,7 @@ export function ActionButtons({ view, mode, waitingText, locked, sending, sendNo
     <div className="actionbar" aria-live="polite">
       {myTurn && (
         <div className="actionbar__buttons" role="group" aria-label="Your turn actions">
-          {!canEnd && (
+          {showPlay && (
             <ActionButton
               label="Play"
               icon="🂠"
@@ -51,7 +54,7 @@ export function ActionButtons({ view, mode, waitingText, locked, sending, sendNo
             reason={legal.challenge.reason}
             onClick={() => setMode({ kind: 'challenge', pileId: null, cardId: null })}
           />
-          {!canEnd && (
+          {showDraw && (
             <ActionButton
               label="Draw"
               icon="⇩"
@@ -146,12 +149,15 @@ export function ActionPrompt({ view, mode, step, locked, sending, sendNow }: Act
 }
 
 function idleText({ legal }: PlayerView): string {
+  const canEnd = legal.endTurn.allowed;
   const extras = [
+    canEnd && legal.play.some((o) => o.pileIds.length > 0) ? 'play a card' : null,
+    canEnd && legal.draw.allowed ? 'draw a card' : null,
     legal.challenge.pileIds.length ? 'challenge' : null,
     legal.abilities.some((a) => a.usable) ? 'use an ability' : null,
   ].filter(Boolean);
-  if (legal.endTurn.allowed) return extras.length ? `You can still ${extras.join(' or ')}, or end your turn.` : 'End your turn when you are ready.';
-  return `Your turn: play or draw a card.${extras.length ? ` You can also ${extras.join(' or ')}.` : ''}`;
+  if (canEnd) return extras.length ? `You can still ${extras.join(', ')}, or end your turn.` : 'End your turn when you are ready.';
+  return `Your turn: play a card, draw a card, or both.${extras.length ? ` You can also ${extras.join(' or ')}.` : ''}`;
 }
 
 function ActionButton(props: {

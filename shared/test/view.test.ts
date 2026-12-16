@@ -125,7 +125,6 @@ describe('player views never contain hidden information', () => {
           expect('secret' in f).toBe(false);
           if (f.mine) expect(e.secret?.[p.id]).toBe(f.mine);
         }
-        if (e.type === 'CHALLENGE' && e.matched) expect(e.challengerCardType).toBeUndefined();
         if (e.type === 'CARD_PLAYED' && !e.faceUp) expect(e.cardType).toBeUndefined();
       }
     }

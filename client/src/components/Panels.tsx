@@ -61,8 +61,8 @@ export function RulesPanel({ onClose }: { onClose: () => void }) {
       <section>
         <h3>Your turn</h3>
         <p>
-          You must <b>play or draw one card</b>. You may also <b>challenge once</b> and use <b>any number of abilities</b>,
-          in any order, before or after it.
+          You must <b>play a card or draw a card</b> before you can end your turn. You may do <b>both</b>, once each. You
+          may also <b>challenge once</b> and use <b>any number of abilities</b>. Do them in any order.
         </p>
         <ul>
           <li>
@@ -75,24 +75,25 @@ export function RulesPanel({ onClose }: { onClose: () => void }) {
             challenger card from your hand.
           </li>
           <li>
-            <b>Draw</b> one bluffing card instead of playing.
+            <b>Draw</b> one bluffing card. You can still play a card this turn, even the one you drew.
           </li>
           <li>
             <b>Use abilities</b>: Mahamantri, Dandanayaka or Raj Bhandari.
           </li>
         </ul>
-        <p>After your card, press <b>End turn</b> if you still have something optional left; otherwise the turn ends by itself.</p>
+        <p>Press <b>End turn</b> when you're done. If there is nothing left you could do, the turn ends by itself.</p>
       </section>
       <section>
         <h3>Last card</h3>
         <p>
           With one bluffing card left it can never be played face down. If it matches a pile, you may play it face up
-          there. Otherwise you can't play it: challenge, use an ability or draw instead. You can still challenge with
-          it. <b>Vidushaka can never be your last card</b>, so play it before then.
+          there. Otherwise you can't play it: challenge, use an ability, or draw a card and then play one of the two. You
+          can still challenge with it. <b>Vidushaka can never be your last card</b>, so play it before then.
         </p>
       </section>
       <section>
         <h3>Challenges</h3>
+        <p>Both cards, the challenged card and the challenger card, are shown to everyone.</p>
         <ol>
           <li>If the card matches its pile, the challenger loses.</li>
           <li>If it doesn't, the challenger wins if their card beats it (table below) or is the same type.</li>
@@ -139,7 +140,7 @@ export function RulesPanel({ onClose }: { onClose: () => void }) {
             the game goes on.
           </li>
           <li>If the bluffing deck is empty, all covered cards are shuffled into a new deck.</li>
-          <li>Turns: 45 s. Follow-up choices, and the rest of your turn after your card: 20 s. A turn that runs
+          <li>Turns: 45 s. Follow-up choices, and the rest of your turn after you play or draw: 20 s. A turn that runs
             out draws a card for you if you haven't played or drawn yet.</li>
         </ul>
       </section>

@@ -45,8 +45,7 @@ export interface RevealInfo {
   matched: boolean;
   challengerWon: boolean;
   reason: ChallengeReason;
-  /** Public only when it decided the result; the challenger always sees their own. */
-  challengerCardType: BluffType | null;
+  challengerCardType: BluffType;
   durationMs: number;
 }
 
@@ -480,7 +479,6 @@ async function animateEvent(e: VisibleEvent, u: GameUpdate): Promise<void> {
       break;
     case 'CHALLENGE': {
       const hold = Math.max(1500, u.holdUntil - u.serverNow);
-      const mineCard = e.challenger === me ? (e.mine?.cards?.[0]?.type as BluffType | undefined) : undefined;
       set({
         reveal: {
           key: e.seq,
@@ -491,7 +489,7 @@ async function animateEvent(e: VisibleEvent, u: GameUpdate): Promise<void> {
           matched: e.matched,
           challengerWon: e.challengerWon,
           reason: e.reason,
-          challengerCardType: e.challengerCardType ?? mineCard ?? null,
+          challengerCardType: e.challengerCardType,
           durationMs: hold,
         },
       });

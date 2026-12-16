@@ -62,7 +62,7 @@ describe('all 49 challenger/target pairings', () => {
         expect(ev.matched).toBe(true);
         expect(ev.challengerWon).toBe(false);
         expect(ev.reason).toBe('MATCHED');
-        expect(ev.challengerCardType).toBeUndefined(); // ruling 10: not decisive, not shown
+        expect(ev.challengerCardType).toBe(challenger); // shown to everyone, whatever the result
         expect(r.state.pending).toBeNull(); // the challenged player gives nothing
         expect(r.state.currentPlayer).toBe('A');
       });
@@ -74,7 +74,7 @@ describe('all 49 challenger/target pairings', () => {
         expect(ev.matched).toBe(false);
         expect(ev.challengerWon).toBe(wins);
         expect(ev.reason).toBe(challenger === target ? 'TIE' : wins ? 'BEATS' : 'DOES_NOT_BEAT');
-        expect(ev.challengerCardType).toBe(challenger); // ruling 10: decisive, shown to everyone
+        expect(ev.challengerCardType).toBe(challenger);
         if (wins) expect(r.state.pending).toMatchObject({ kind: 'give', from: 'A', to: 'B' });
         else expect(r.state.pending).toBeNull();
       });

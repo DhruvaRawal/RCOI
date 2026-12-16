@@ -112,11 +112,3 @@ export function refillAbilityDeck(ctx: Ctx): void {
   s.abilityDeck.push(...shuffleInPlace(s.rng, cards));
   ctx.emit({ type: 'ABILITY_DECK_RESHUFFLED', count: cards.length });
 }
-
-/**
- * Ruling 10: the challenger card is shown to everyone only when it decided the result,
- * i.e. when the target did not match its pile.
- */
-export function isChallengerCardPublic(rec: Pick<ChallengeRecord, 'matched'>): boolean {
-  return !rec.matched;
-}

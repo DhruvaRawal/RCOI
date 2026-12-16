@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AbilityType, BluffType } from '../src/data/cards';
 import { getLegalActions } from '../src/engine/legal';
 import { abilityCard, buildScenario, handCard } from '../src/testing/scenario';
-import { act, eventTypes, player, reject, timeout } from './helpers';
+import { act, eventTypes, player, reject, timeout, top, turn } from './helpers';
 
 /** B has an honest Raja and a bluffed Yodha on the table; A is on turn. */
 function table(abilities: AbilityType[] = [], hand: BluffType[] = ['RAJA', 'SENAPATI', 'YUVARAJA']) {
@@ -24,21 +24,42 @@ const draw = { type: 'DRAW' } as const;
 const end = { type: 'END_TURN' } as const;
 const lost = (s: ReturnType<typeof table>) => ({ type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'SENAPATI') }) as const;
 
-describe('a turn: one play or draw, plus an optional challenge and abilities in any order', () => {
+describe('a turn: a play, a draw or both, plus an optional challenge and abilities in any order', () => {
   it('challenge first, then play', () => {
     const s = table();
     let r = act(s, 'A', lost(s));
     expect(r.state.currentPlayer).toBe('A');
     r = act(r.state, 'A', { type: 'PLAY', cardId: handCard(r.state, 'A', 'RAJA'), pileId: 'p3' });
-    expect(r.state.currentPlayer).toBe('B'); // nothing optional left: the turn ends by itself
+    expect(r.state.currentPlayer).toBe('A'); // could still draw
+    expect(act(r.state, 'A', end).state.currentPlayer).toBe('B');
+  });
+
+  it('play and draw in the same turn, in either order; then nothing is left and the turn ends by itself', () => {
+    const s = table();
+    const start = act(s, 'A', lost(s)).state; // uses up the challenge
+    const play = { type: 'PLAY', cardId: handCard(start, 'A', 'RAJA'), pileId: 'p3' } as const;
+    for (const order of [[draw, play], [play, draw]]) {
+      let r = act(start, 'A', order[0]);
+      expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'turn', endTurn: { allowed: true } });
+      r = act(r.state, 'A', order[1]);
+      expect(r.state.currentPlayer).toBe('B');
+      expect(player(r.state, 'A').hand).toHaveLength(player(start, 'A').hand.length);
+    }
+  });
+
+  it('the card just drawn can be played', () => {
+    const s = table();
+    const r = act(s, 'A', draw);
+    const drawn = s.bluffDeck[s.bluffDeck.length - 1];
+    expect(top(act(r.state, 'A', { type: 'PLAY', cardId: drawn, pileId: 'p4' }).state, 'p4').card).toBe(drawn);
   });
 
   it('play first, then challenge', () => {
     const s = table();
     let r = act(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p3' });
-    expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'turn', mainDone: true, endTurn: { allowed: true } });
+    expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'turn', used: { play: true, draw: false }, endTurn: { allowed: true } });
     expect(getLegalActions(r.state, 'A').challenge.pileIds).toEqual(['p1', 'p2']);
-    r = act(r.state, 'A', lost(r.state));
+    r = turn(r.state, 'A', lost(r.state));
     expect(r.state.currentPlayer).toBe('B');
   });
 
@@ -54,21 +75,21 @@ describe('a turn: one play or draw, plus an optional challenge and abilities in 
     let r = act(s, 'A', lost(s));
     expect(getLegalActions(r.state, 'A').challenge).toEqual({ pileIds: [], reason: 'You have already challenged this turn.' });
     expect(reject(r.state, 'A', { type: 'CHALLENGE', pileId: 'p2', cardId: handCard(r.state, 'A', 'RAJA') })).toBe('CHALLENGE_USED');
-    r = act(r.state, 'A', draw);
-    r = act(r.state, 'B', draw);
+    r = turn(r.state, 'A', draw);
+    r = turn(r.state, 'B', draw);
     expect(getLegalActions(r.state, 'A').challenge.pileIds).toEqual(['p2']);
   });
 
-  it('only one play or draw per turn', () => {
+  it('only one draw and one play per turn', () => {
     const s = table();
-    for (const first of [draw, { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p3' } as const]) {
-      const r = act(s, 'A', first);
-      expect(reject(r.state, 'A', draw)).toBe('MAIN_DONE');
-      expect(reject(r.state, 'A', { type: 'PLAY', cardId: handCard(r.state, 'A', 'SENAPATI'), pileId: 'p3' })).toBe('MAIN_DONE');
-      const legal = getLegalActions(r.state, 'A');
-      expect(legal.draw.allowed).toBe(false);
-      expect(legal.play.every((o) => o.pileIds.length === 0)).toBe(true);
-    }
+    const drew = act(s, 'A', draw).state;
+    expect(reject(drew, 'A', draw)).toBe('DRAW_DONE');
+    expect(getLegalActions(drew, 'A').draw.allowed).toBe(false);
+    const played = act(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p3' }).state;
+    expect(reject(played, 'A', { type: 'PLAY', cardId: handCard(played, 'A', 'SENAPATI'), pileId: 'p3' })).toBe('PLAY_DONE');
+    const legal = getLegalActions(played, 'A');
+    expect(legal.play.every((o) => o.pileIds.length === 0)).toBe(true);
+    expect(legal.draw.allowed).toBe(true);
   });
 
   it('several abilities in one turn, before and after the play', () => {
@@ -96,8 +117,9 @@ describe('ending a turn', () => {
   it('waits while any ability card is held, even one that cannot be used (hides who holds Chikitsaka)', () => {
     const after = (abilities: AbilityType[]) => {
       const s = table(abilities);
-      const r = act(s, 'A', lost(s));
-      return act(r.state, 'A', draw).state.currentPlayer;
+      let r = act(s, 'A', lost(s));
+      r = act(r.state, 'A', draw);
+      return act(r.state, 'A', { type: 'PLAY', cardId: handCard(r.state, 'A', 'RAJA'), pileId: 'p3' }).state.currentPlayer;
     };
     expect(after(['CHIKITSAKA'])).toBe('A');
     expect(after(['DANDANAYAKA'])).toBe('A');
@@ -111,7 +133,7 @@ describe('ending a turn', () => {
       leftoverBluff: { hand: 'B' },
       current: 'A',
     });
-    expect(getLegalActions(s, 'A')).toMatchObject({ awaiting: 'turn', mainDone: false, endTurn: { allowed: true } });
+    expect(getLegalActions(s, 'A')).toMatchObject({ awaiting: 'turn', used: { play: false, draw: false }, endTurn: { allowed: true } });
     expect(act(s, 'A', end).state.currentPlayer).toBe('B');
   });
 

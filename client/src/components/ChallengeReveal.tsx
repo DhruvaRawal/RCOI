@@ -6,7 +6,7 @@ import { Card } from './Card';
 
 /**
  * Shows both relevant cards and why that side won, long enough for everyone to follow.
- * Stages: both face down -> target flips -> challenger card flips (only if it decided) -> verdict.
+ * Stages: both face down -> target flips -> challenger card flips -> verdict.
  */
 export function ChallengeReveal() {
   const reveal = useStore((s) => s.reveal);
@@ -24,9 +24,7 @@ function RevealStage({ reveal, me }: { reveal: RevealInfo; me: string }) {
   }, [reveal]);
 
   const who = (id: string) => (id === me ? 'You' : nameOf(id));
-  const challengerShown = !reveal.matched || reveal.challenger === me;
   const winner = reveal.challengerWon ? reveal.challenger : reveal.challenged;
-  const cc = challengerShown ? reveal.challengerCardType : null;
 
   return (
     <div className="reveal-backdrop" role="alertdialog" aria-label="Challenge reveal">
@@ -52,16 +50,14 @@ function RevealStage({ reveal, me }: { reveal: RevealInfo; me: string }) {
           </figure>
           <div className="reveal__vs">vs</div>
           <figure className="reveal__card">
-            <Card kind="bluff" type={stage >= 2 && cc ? cc : null} width="var(--reveal-w)" previewable={false} />
+            <Card kind="bluff" type={stage >= 2 ? reveal.challengerCardType : null} width="var(--reveal-w)" previewable={false} />
             <figcaption>
               {reveal.challenger === me ? 'Your challenger card' : `${nameOf(reveal.challenger)}'s challenger card`}
-              {reveal.matched && reveal.challenger === me && <small className="muted"> (only you see this)</small>}
-              {reveal.matched && reveal.challenger !== me && <small className="muted"> (not revealed: it didn't matter)</small>}
             </figcaption>
           </figure>
         </div>
         <div className={`reveal__verdict${stage >= 3 ? ' is-shown' : ''}`}>
-          <p>{challengeVerdict(reveal.reason, reveal.targetType, cc, reveal.pileType)}</p>
+          <p>{challengeVerdict(reveal.reason, reveal.targetType, reveal.challengerCardType, reveal.pileType)}</p>
           <p className="reveal__winner">
             {who(winner)} {winner === me ? 'win' : 'wins'} the challenge
           </p>

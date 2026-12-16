@@ -5,7 +5,7 @@
 import { applyBlufferPenalty, completeGive, startChallenge } from './challenge';
 import { Ctx } from './context';
 import { getAbilityHandler } from './abilities/registry';
-import { MAIN_DONE, awaiting, canEndTurn, playOptions } from './legal';
+import { DRAW_DONE, PLAY_DONE, awaiting, canEndTurn, playOptions } from './legal';
 import {
   abilityTypeOf,
   bluffTypeOf,
@@ -75,7 +75,7 @@ export function applyTimeout(state: GameState): EngineResult {
       ctx.emit({ type: 'REACTION_DECLINED', player: p.player });
       applyBlufferPenalty(ctx, p.challenge);
     } else {
-      if (s.turnUsed.main) return endTurn(ctx);
+      if (s.turnUsed.play || s.turnUsed.draw) return endTurn(ctx);
       if (canDrawBluff(s)) drawBluff(ctx, aw.player, 1, 'timeout');
       else ctx.emit({ type: 'TURN_PASSED', player: aw.player, reason: 'timeout' });
       endTurn(ctx);
@@ -100,9 +100,9 @@ function dispatch(ctx: Ctx, playerId: PlayerId, action: PlayerAction): void {
     case 'PLAY':
       return doPlay(ctx, playerId, action.cardId, action.pileId);
     case 'DRAW':
-      if (s.turnUsed.main) fail('MAIN_DONE', MAIN_DONE);
+      if (s.turnUsed.draw) fail('DRAW_DONE', DRAW_DONE);
       if (!canDrawBluff(s)) fail('CANNOT_DRAW', 'There are no bluffing cards left to draw.');
-      s.turnUsed.main = true;
+      s.turnUsed.draw = true;
       drawBluff(ctx, playerId, 1, 'draw');
       return continueTurn(ctx);
     case 'END_TURN':
@@ -120,7 +120,7 @@ function dispatch(ctx: Ctx, playerId: PlayerId, action: PlayerAction): void {
 function doPlay(ctx: Ctx, playerId: PlayerId, cardId: CardId, pileId: PileId): void {
   const s = ctx.s;
   const p = getPlayer(s, playerId);
-  if (s.turnUsed.main) fail('MAIN_DONE', MAIN_DONE);
+  if (s.turnUsed.play) fail('PLAY_DONE', PLAY_DONE);
   requireInHand(p, cardId);
   const pile = getPile(s, pileId);
   const { options, notice } = playOptions(s, playerId);
@@ -128,7 +128,7 @@ function doPlay(ctx: Ctx, playerId: PlayerId, cardId: CardId, pileId: PileId): v
   if (!option || !option.pileIds.includes(pileId)) fail('ILLEGAL_PLAY', notice ?? 'That card cannot be played there.');
 
   const faceUp = option.faceUp;
-  s.turnUsed.main = true;
+  s.turnUsed.play = true;
   removeFromHand(p, cardId);
   const prevTop = topOf(pile);
   if (prevTop) prevTop.covered = true; // the covered card loses its meeple permanently

@@ -2,11 +2,11 @@ import type { Ctx } from './context';
 import { canEndTurn, hasAnyTurnAction, hasOptionalAction } from './legal';
 import type { TurnUsed } from './types';
 
-export const freshTurn = (): TurnUsed => ({ main: false, challenge: false });
+export const freshTurn = (): TurnUsed => ({ play: false, draw: false, challenge: false });
 
 /**
  * Called after everything the current player does. The turn goes on while they still have something
- * to do: their play or draw, an unused challenge, or ability cards. Otherwise it ends by itself.
+ * to do: an unused play, draw or challenge, or ability cards. Otherwise it ends by itself.
  */
 export function continueTurn(ctx: Ctx): void {
   const s = ctx.s;
