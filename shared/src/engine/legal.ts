@@ -2,10 +2,10 @@
  * What a player may do right now. The reducer validates with these same functions,
  * and the server sends the result to the client so it can highlight legal targets.
  */
-import { BLUFF_CARDS, cardName } from '../data/cards';
+import { cardName } from '../data/cards';
 import { getAbilityHandler } from './abilities/registry';
 import { abilityTypeOf, bluffTypeOf, canDrawBluff, getPlayer, topOf } from './ops';
-import { isChallengeable } from './rulings';
+import { canBeLastCard, isChallengeable } from './rulings';
 import type {
   AbilityOption,
   AwaitingKind,
@@ -31,10 +31,10 @@ export function playOptions(s: GameState, playerId: PlayerId): { options: PlayOp
   const cardId = p.hand[0];
   const t = bluffTypeOf(s, cardId);
   const name = cardName(t);
-  if (!BLUFF_CARDS[t].canOpenPile) {
+  if (!canBeLastCard(t)) {
     return {
-      options: [{ cardId, pileIds: allPiles, faceUp: true }],
-      notice: `Last card: it can't be played face down. ${name} has no pile, so you may play it face up on any pile.`,
+      options: [{ cardId, pileIds: [], faceUp: true }],
+      notice: `Last card: ${name} can never be your last card, so it can't be played. You can still challenge, use an ability or draw.`,
     };
   }
   const match = s.piles.find((x) => x.type === t);
@@ -50,7 +50,9 @@ export function playOptions(s: GameState, playerId: PlayerId): { options: PlayOp
   };
 }
 
+/** Piles whose top card this player could challenge (the once-per-turn limit applies to the current player). */
 export function challengeTargets(s: GameState, playerId: PlayerId): PileId[] {
+  if (playerId === s.currentPlayer && s.turnUsed.challenge) return [];
   if (getPlayer(s, playerId).hand.length === 0) return [];
   return s.piles
     .filter((pile) => {
@@ -62,11 +64,15 @@ export function challengeTargets(s: GameState, playerId: PlayerId): PileId[] {
 
 function challengeReason(s: GameState, playerId: PlayerId, targets: PileId[]): string | null {
   if (targets.length) return null;
+  if (s.turnUsed.challenge) return 'You have already challenged this turn.';
   if (getPlayer(s, playerId).hand.length === 0) return 'You need a bluffing card to challenge with.';
   return 'No card can be challenged. Only a top card with a meeple, placed by another player, can be challenged.';
 }
 
+export const MAIN_DONE = 'You have already played or drawn a card this turn.';
+
 function drawReason(s: GameState): string | null {
+  if (s.turnUsed.main) return MAIN_DONE;
   return canDrawBluff(s) ? null : 'The bluffing deck is empty and there are no covered cards to reshuffle.';
 }
 
@@ -112,11 +118,28 @@ export function needsReactionWindow(s: GameState, playerId: PlayerId, trigger: R
   return reactionCards(s, playerId, trigger).length > 0;
 }
 
+/** Playing or drawing is the one thing a turn needs; it can be impossible (stuck last card, nothing to draw). */
+function canPlayOrDraw(s: GameState, playerId: PlayerId): boolean {
+  return playOptions(s, playerId).options.some((o) => o.pileIds.length > 0) || canDrawBluff(s);
+}
+
+/** A turn may end once its card has been played or drawn, or when neither is possible. */
+export function canEndTurn(s: GameState, playerId: PlayerId): boolean {
+  return s.turnUsed.main || !canPlayOrDraw(s, playerId);
+}
+
+/**
+ * Whether the turn waits for the player after their play or draw. Holding any ability card counts,
+ * usable or not, so the turn ending by itself never reveals that someone holds only Chikitsaka.
+ */
+export function hasOptionalAction(s: GameState, playerId: PlayerId): boolean {
+  return challengeTargets(s, playerId).length > 0 || getPlayer(s, playerId).abilities.length > 0;
+}
+
 export function hasAnyTurnAction(s: GameState, playerId: PlayerId): boolean {
   return (
-    playOptions(s, playerId).options.some((o) => o.pileIds.length > 0) ||
+    canPlayOrDraw(s, playerId) ||
     challengeTargets(s, playerId).length > 0 ||
-    canDrawBluff(s) ||
     abilityOptions(s, playerId, true).some((a) => a.usable)
   );
 }
@@ -136,6 +159,8 @@ export function getLegalActions(s: GameState, playerId: PlayerId): LegalActions 
     playNotice: null,
     challenge: { pileIds: [], reason: null },
     draw: { allowed: false, reason: null },
+    mainDone: false,
+    endTurn: { allowed: false },
     abilities: s.winner ? [] : abilityOptions(s, playerId, false),
     give: null,
     reaction: null,
@@ -152,12 +177,15 @@ export function getLegalActions(s: GameState, playerId: PlayerId): LegalActions 
 
   const play = playOptions(s, playerId);
   const targets = challengeTargets(s, playerId);
+  const mainDone = s.turnUsed.main;
   return {
     awaiting: 'turn',
-    play: play.options,
-    playNotice: play.notice,
+    play: mainDone ? play.options.map((o) => ({ ...o, pileIds: [] })) : play.options,
+    playNotice: mainDone ? null : play.notice,
     challenge: { pileIds: targets, reason: challengeReason(s, playerId, targets) },
-    draw: { allowed: canDrawBluff(s), reason: drawReason(s) },
+    draw: { allowed: !mainDone && canDrawBluff(s), reason: drawReason(s) },
+    mainDone,
+    endTurn: { allowed: canEndTurn(s, playerId) },
     abilities: abilityOptions(s, playerId, true),
     give: null,
     reaction: null,

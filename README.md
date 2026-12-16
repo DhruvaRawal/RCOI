@@ -40,7 +40,7 @@ Set `PORT` to use another port.
 ### Tests
 
 ```powershell
-npm test            # rules engine + server + Nearby play (about 220 tests)
+npm test            # rules engine + server + Nearby play (about 230 tests)
 npm run typecheck   # all three packages
 ```
 
@@ -66,11 +66,11 @@ seat (or tap the "+") to add a bot named `BOT {name}`, then pick **Easy**, **Med
 **Hard** from its dropdown, or remove it with ✕. Bots run on the server and decide only from
 their own player view, so they never see hidden cards:
 - **Easy** plays random legal moves.
-- **Medium** plays honestly when it can, saves Vidushaka for its last card, challenges players
-  who are close to winning and uses its abilities sensibly.
+- **Medium** plays honestly when it can, gets rid of Vidushaka early, keeps a card that can finish
+  the game, challenges players who are close to winning and uses its abilities sensibly.
 - **Hard** also counts the cards it can account for, to judge how likely a card is a bluff. It
-  challenges only when it's confident or someone is about to win. Over 400 seeded games it
-  beat Medium about 76% of the time and Easy about 93%.
+  challenges more readily than Medium, since a wrong challenge costs only one card. Over 400 seeded
+  two-player games it beat Medium about 81% of the time and Easy about 97%.
 
 Strategies are in `shared/src/bots/strategy.ts`. The bot "thinking" delay is
 `timers.botMinMs` / `botMaxMs` in `config.ts`.
@@ -127,7 +127,7 @@ F:\RCOI
 │  │  ├─ reducer.ts            applyAction() / applyTimeout(): (state, action) -> state + events
 │  │  ├─ legal.ts              what a player may do, with reasons for disabled actions
 │  │  ├─ challenge.ts          challenge reveal + resolution steps
-│  │  ├─ turn.ts               clockwise turn passing, auto-pass
+│  │  ├─ turn.ts               what a turn allows, clockwise passing, auto-pass
 │  │  ├─ ops.ts                low-level state operations (draw, give, win check...)
 │  │  ├─ rulings.ts            section-5 rulings, each an isolated function
 │  │  ├─ view.ts               per-player view + event filtering (the only way state leaves)
@@ -193,7 +193,7 @@ identical view) and on full networked games (every payload each socket received)
 - Rooms, timers and request handling live in `shared/src/room` and use only Web Crypto and global
   timers, so the same code also runs on a phone hosting a Nearby game. `server/` adds Socket.IO and Express.
 - **Authoritative.** Every action is validated with zod, then by the engine.
-- **Timers** live on the server: 45 s per turn and 20 s per follow-up. A challenge reveal
+- **Timers** live on the server: 45 s per turn, and 20 s per follow-up and for the optional part of a turn after the play or draw. A challenge reveal
   pauses everything for 4.5 s so everyone can read it. Clients draw the timer rings from the
   server's deadlines, corrected for clock offset.
 - **Rejoin.** Each tab keeps a secret token so a reload resumes the seat; from any device, the room code plus the same name reclaims a disconnected seat (a connected player's name is rejected).
@@ -213,6 +213,10 @@ The rules follow the build prompt. Decisions made with you:
 | Own face-down cards | Hidden by default; the **My top cards** toggle shows only your current top cards, only to you. |
 | Ability discard | Face-up stack showing the top card and a count; not browsable. |
 | Chikitsaka window | Opens whenever the caught bluffer holds **any** ability card, so the pause doesn't reveal a Chikitsaka. |
+| A turn | **Play or draw one card**, plus one optional challenge and any number of abilities, in any order. The turn ends by itself after the card when nothing optional is left, otherwise with **End turn**. Holding any ability card counts as something left, so the pause doesn't reveal a Chikitsaka. |
+| Failed challenge | The challenger keeps their card and draws 1. The challenged player gives nothing. |
+| Ties | Same type as a mismatched target: the **challenger wins**. |
+| Vidushaka | Can never be the last card: not played, and not given away after winning a challenge (the challenger keeps it; the rest of the penalty applies). |
 | Disconnects | 5 s timers after 2 min away; host can end the game. |
 | Defaults | Lazy deck reshuffle (when a draw is needed); Dandanayaka disabled when nothing can be drawn; a forced single-card give resolves automatically; rematch keeps seats; joining a finished room before a rematch is allowed. |
 
@@ -262,7 +266,7 @@ art, replace the file or change the import. An entry set to `null` shows a label
 These are available in the browser console in dev mode only:
 
 - `__rcoi.autoplay(true)`: this tab plays random legal moves.
-- `__rcoi.sandbox('lastcard' | 'nomatch' | 'abilities' | 'reaction' | 'give')`: renders the table for an exact engine scenario, offline, for visual checks.
+- `__rcoi.sandbox('lastcard' | 'nomatch' | 'abilities' | 'reaction' | 'give' | 'endturn')`: renders the table for an exact engine scenario, offline, for visual checks.
 - `__rcoi.state()`: the client store.
 
 ---

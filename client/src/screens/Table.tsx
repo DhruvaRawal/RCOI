@@ -231,7 +231,7 @@ export function Table({ room, view }: { room: RoomView; view: PlayerView }) {
                   anchor="deck-bluff"
                   width="var(--pc-w)"
                   inviting={view.legal.awaiting === 'turn' && view.legal.draw.allowed && !locked}
-                  actionLabel={view.legal.awaiting === 'turn' ? 'Draw a card (ends your turn)' : undefined}
+                  actionLabel={view.legal.awaiting === 'turn' ? 'Draw a card' : undefined}
                   onClick={view.legal.awaiting === 'turn' ? drawFromDeck : undefined}
                 />
                 <div className="decks__row">

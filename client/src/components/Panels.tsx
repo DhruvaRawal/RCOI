@@ -59,7 +59,11 @@ export function RulesPanel({ onClose }: { onClose: () => void }) {
         <p>Be the first with no bluffing cards. Ability cards don't count.</p>
       </section>
       <section>
-        <h3>Your turn: exactly one action</h3>
+        <h3>Your turn</h3>
+        <p>
+          You must <b>play or draw one card</b>. You may also <b>challenge once</b> and use <b>any number of abilities</b>,
+          in any order, before or after it.
+        </p>
         <ul>
           <li>
             <b>Play</b> one bluffing card face down on <i>any</i> open pile. On its matching pile it's honest; anywhere
@@ -71,30 +75,31 @@ export function RulesPanel({ onClose }: { onClose: () => void }) {
             challenger card from your hand.
           </li>
           <li>
-            <b>Draw</b> one bluffing card.
+            <b>Draw</b> one bluffing card instead of playing.
           </li>
           <li>
-            <b>Use an ability</b>: Mahamantri, Dandanayaka or Raj Bhandari.
+            <b>Use abilities</b>: Mahamantri, Dandanayaka or Raj Bhandari.
           </li>
         </ul>
+        <p>After your card, press <b>End turn</b> if you still have something optional left; otherwise the turn ends by itself.</p>
       </section>
       <section>
         <h3>Last card</h3>
         <p>
           With one bluffing card left it can never be played face down. If it matches a pile, you may play it face up
-          there. Vidushaka may be played face up on any pile. Otherwise you can't play it: challenge, use an ability or
-          draw instead. You can still challenge with it.
+          there. Otherwise you can't play it: challenge, use an ability or draw instead. You can still challenge with
+          it. <b>Vidushaka can never be your last card</b>, so play it before then.
         </p>
       </section>
       <section>
         <h3>Challenges</h3>
         <ol>
           <li>If the card matches its pile, the challenger loses.</li>
-          <li>If it doesn't, the challenger wins only if their card beats it (table below). Ties lose.</li>
+          <li>If it doesn't, the challenger wins if their card beats it (table below) or is the same type.</li>
         </ol>
         <p>
-          <b>Challenger loses:</b> keeps their card, draws 1, and receives a card chosen by the challenged player. The
-          revealed card stays face up and can't be challenged again.
+          <b>Challenger loses:</b> keeps their card and draws 1. The challenged player gives nothing. The revealed card
+          stays face up and can't be challenged again.
           <br />
           <b>Challenger wins:</b> gives the bluffer 1 card (it may be the challenger card); the bluffer takes the
           revealed card back and draws 1; the challenger draws an ability card.
@@ -129,9 +134,13 @@ export function RulesPanel({ onClose }: { onClose: () => void }) {
         <ul className="small">
           <li>A card that was ever covered can never be challenged, even if it becomes the top card again.</li>
           <li>A card that goes back to a hand or into the deck is a fresh card when played again.</li>
-          <li>Giving away your last card after a challenge wins immediately.</li>
+          <li>
+            Giving away your last card after winning a challenge wins immediately. If it is Vidushaka you keep it and
+            the game goes on.
+          </li>
           <li>If the bluffing deck is empty, all covered cards are shuffled into a new deck.</li>
-          <li>Turns: 45 s. Follow-up choices: 20 s. A turn that runs out draws a card for you.</li>
+          <li>Turns: 45 s. Follow-up choices, and the rest of your turn after your card: 20 s. A turn that runs
+            out draws a card for you if you haven't played or drawn yet.</li>
         </ul>
       </section>
     </Modal>
@@ -154,7 +163,7 @@ export function WinTable({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`wintable-wrap${compact ? ' wintable-wrap--compact' : ''}`}>
       <table className={`wintable${compact ? ' wintable--compact' : ''}`}>
-        <caption className="sr-only">Rows: challenger card. Columns: revealed target. ✓ means the challenger wins.</caption>
+        <caption className="sr-only">Rows: challenger card. Columns: revealed target. ✓ and = mean the challenger wins.</caption>
         <thead>
           <tr>
             <th scope="col" className="wintable__corner">
@@ -202,7 +211,7 @@ export function MiniWinTable() {
         <Modal title="Who beats whom" onClose={() => setOpen(false)} className="miniwin-modal">
           <p className="small muted" style={{ textAlign: 'center', marginTop: 0 }}>
             Rows: the challenger's card. Columns: the revealed card (only when it doesn't match its pile). ✓ = the
-            challenger wins; ties lose.
+            challenger wins, and so does = (same type).
           </p>
           <WinTable />
         </Modal>
@@ -224,6 +233,8 @@ export function ReactionPrompt({ view }: { view: PlayerView }) {
   const ids = view.legal.reaction.abilityIds;
   const lc = view.lastChallenge;
   const challenger = lc ? nameOf(lc.challenger) : 'The challenger';
+  const keepsVidushaka =
+    lc?.challengerCardType === 'VIDUSHAKA' && view.players.find((p) => p.id === lc.challenger)?.bluffCount === 1;
   const react = async (abilityId: string | null) => {
     setSending(true);
     await commands.act({ type: 'REACT', abilityId });
@@ -248,11 +259,12 @@ export function ReactionPrompt({ view }: { view: PlayerView }) {
     >
       <p>
         {challenger}
-        {lc?.challengerCardType ? `'s ${cardName(lc.challengerCardType)}` : ''} beat your{' '}
-        {lc ? cardName(lc.targetType) : 'card'}.
+        {lc?.challengerCardType ? `'s ${cardName(lc.challengerCardType)}` : ''}{' '}
+        {lc?.reason === 'TIE' ? 'tied with' : 'beat'} your {lc ? cardName(lc.targetType) : 'card'}, which wins the challenge.
       </p>
       <p className="small">
-        <b>Penalty:</b> you take your card back, draw 1 card and receive a card from {challenger}.
+        <b>Penalty:</b> you take your card back and draw 1 card
+        {keepsVidushaka ? `. ${challenger} has only Vidushaka left, so you receive nothing.` : `, and ${challenger} gives you a card.`}
       </p>
       {ids.length > 0 ? (
         <p className="small">

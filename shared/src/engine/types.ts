@@ -63,13 +63,20 @@ export interface ChallengeRecord {
 
 export type ReactionTrigger = 'LOST_CHALLENGE_AS_BLUFFER';
 
-export type GiveStep = 'challengedGives' | 'challengerGives';
-
 export type Pending =
   | { kind: 'reaction'; player: PlayerId; trigger: ReactionTrigger; challenge: ChallengeRecord }
-  | { kind: 'give'; from: PlayerId; to: PlayerId; step: GiveStep; challenge: ChallengeRecord };
+  | { kind: 'give'; from: PlayerId; to: PlayerId; challenge: ChallengeRecord };
 
 export type WinReason = 'LAST_CARD_PLAYED' | 'GAVE_LAST_CARD' | 'RAJ_BHANDARI' | 'EMPTY_HAND';
+
+/**
+ * A turn is one play or draw ("main"), plus, in any order and all optional,
+ * one challenge and any number of abilities.
+ */
+export interface TurnUsed {
+  main: boolean;
+  challenge: boolean;
+}
 
 export interface GameState {
   /** Increments on every applied action or timeout. */
@@ -89,6 +96,8 @@ export interface GameState {
   piles: Pile[];
   currentPlayer: PlayerId;
   turn: number;
+  /** What the current player has already used up this turn. */
+  turnUsed: TurnUsed;
   pending: Pending | null;
   lastChallenge: ChallengeRecord | null;
   winner: { player: PlayerId; reason: WinReason } | null;
@@ -106,6 +115,7 @@ export type PlayerAction =
   | { type: 'PLAY'; cardId: CardId; pileId: PileId }
   | { type: 'CHALLENGE'; pileId: PileId; cardId: CardId }
   | { type: 'DRAW' }
+  | { type: 'END_TURN' }
   | { type: 'USE_ABILITY'; abilityId: CardId; targetPlayer?: PlayerId; cardId?: CardId }
   | { type: 'REACT'; abilityId: CardId | null }
   | { type: 'GIVE'; cardId: CardId };
@@ -183,6 +193,8 @@ export type EventBody =
       challengerCardType?: BluffType;
     }
   | { type: 'CARD_GIVEN'; from: PlayerId; to: PlayerId; auto: boolean }
+  /** The winning challenger's only card can't be their last one (Vidushaka), so they keep it. */
+  | { type: 'GIVE_SKIPPED'; player: PlayerId; cardType: BluffType }
   | { type: 'CARD_TAKEN_BACK'; player: PlayerId; pileId: PileId; placementId: number; cardType: BluffType }
   | { type: 'REACTION_DECLINED'; player: PlayerId }
   | { type: 'ABILITY_USED'; player: PlayerId; ability: AbilityType; targetPlayer?: PlayerId }
@@ -256,6 +268,9 @@ export interface LegalActions {
   playNotice: string | null;
   challenge: { pileIds: PileId[]; reason: string | null };
   draw: { allowed: boolean; reason: string | null };
+  /** The card for this turn has been played or drawn; only optional actions are left. */
+  mainDone: boolean;
+  endTurn: { allowed: boolean };
   /** One entry per ability card held (usable now or not, with the reason). */
   abilities: AbilityOption[];
   give: { to: PlayerId; cardIds: CardId[] } | null;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getLegalActions } from '../src/engine/legal';
 import { toPlayerView } from '../src/engine/view';
 import { abilityCard, buildScenario, handCard, handTypes, pileOf } from '../src/testing/scenario';
-import { act, eventTypes, player, reject, timeout, top } from './helpers';
+import { act, eventTypes, player, reject, timeout, top, turn } from './helpers';
 
 const BASE_PILES = [{ type: 'RANI' as const }, { type: 'SENAPATI' as const }, { type: 'YODHA' as const }];
 
@@ -15,16 +15,16 @@ describe('ruling 1: ties', () => {
       config: tieWinner ? { rulings: { tieWinner } } : {},
     });
 
-  it('same type as a mismatched target: challenger loses', () => {
+  it('same type as a mismatched target: challenger wins', () => {
     const s = tie();
     const r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'YODHA') });
-    expect(r.events.find((e) => e.type === 'CHALLENGE')).toMatchObject({ reason: 'TIE', challengerWon: false });
+    expect(r.events.find((e) => e.type === 'CHALLENGE')).toMatchObject({ reason: 'TIE', challengerWon: true });
   });
 
   it('is switchable in config', () => {
-    const s = tie('challenger');
+    const s = tie('target');
     const r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'YODHA') });
-    expect(r.events.find((e) => e.type === 'CHALLENGE')).toMatchObject({ reason: 'TIE', challengerWon: true });
+    expect(r.events.find((e) => e.type === 'CHALLENGE')).toMatchObject({ reason: 'TIE', challengerWon: false });
   });
 });
 
@@ -45,7 +45,7 @@ describe('ruling 2: Mahamantri', () => {
     expect(handTypes(r.state, 'B')).toEqual(['RAJA']);
     expect(player(r.state, 'A').abilities.map((c) => r.state.cards[c].type)).toEqual(['DANDANAYAKA']);
     expect(player(r.state, 'B').abilities.map((c) => r.state.cards[c].type)).toEqual(['CHIKITSAKA']);
-    expect(r.state.currentPlayer).toBe('B');
+    expect(r.state.currentPlayer).toBe('A'); // abilities don't use up the turn
     const ex = r.events.find((e) => e.type === 'HANDS_EXCHANGED')!;
     expect(Object.keys(ex.secret!).sort()).toEqual(['A', 'B']);
     expect(r.state.abilityDiscard.map((c) => r.state.cards[c].type)).toEqual(['MAHAMANTRI']);
@@ -115,7 +115,7 @@ describe('ruling 4: Chikitsaka', () => {
     expect(player(r.state, 'A').abilities).toHaveLength(1);
     expect(player(r.state, 'B').abilities).toHaveLength(0);
     expect(r.state.abilityDiscard.map((c) => r.state.cards[c].type)).toEqual(['CHIKITSAKA']);
-    expect(r.state.currentPlayer).toBe('B');
+    expect(r.state.currentPlayer).toBe('A'); // the challenger's turn goes on
   });
 
   it('declining applies the normal penalty', () => {
@@ -164,7 +164,7 @@ describe('ruling 4: Chikitsaka', () => {
     expect(getLegalActions(s, 'A').abilities[0]).toMatchObject({ type: 'CHIKITSAKA', usable: false });
     expect(reject(s, 'A', { type: 'USE_ABILITY', abilityId: abilityCard(s, 'A', 'CHIKITSAKA') })).toBe('NOT_A_TURN_ABILITY');
     const r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'SENAPATI') });
-    expect(r.state.pending).toMatchObject({ kind: 'give', from: 'B', to: 'A' }); // no reaction for the challenger
+    expect(r.state.pending).toBeNull(); // no reaction for the challenger
   });
 });
 
@@ -181,12 +181,13 @@ describe('ruling 5: Raj Bhandari', () => {
     const opt = getLegalActions(s, 'A').abilities[0];
     expect(opt).toMatchObject({ type: 'RAJ_BHANDARI', usable: true, cardIds: [handCard(s, 'A', 'GAJADHYAKSHA')] });
     const card = handCard(s, 'A', 'GAJADHYAKSHA');
-    const r = act(s, 'A', { type: 'USE_ABILITY', abilityId: abilityCard(s, 'A', 'RAJ_BHANDARI'), cardId: card });
+    let r = act(s, 'A', { type: 'USE_ABILITY', abilityId: abilityCard(s, 'A', 'RAJ_BHANDARI'), cardId: card });
     expect(r.state.piles).toHaveLength(5);
     expect(r.state.piles[4]).toMatchObject({ type: 'GAJADHYAKSHA', openCard: card, stack: [], origin: 'ability' });
     expect(r.state.destroyed.map((c) => r.state.cards[c].type)).toEqual(['RAJ_BHANDARI']);
     expect(r.state.abilityDiscard).toHaveLength(0);
     // The new open card is never challengeable; the pile works like any other.
+    r = turn(r.state, 'A', { type: 'DRAW' });
     expect(getLegalActions(r.state, 'B').play[0].pileIds).toContain(r.state.piles[4].id);
   });
 
@@ -226,21 +227,21 @@ describe('ruling 6: card removed from the top', () => {
 });
 
 describe('ruling 7: emptying your hand by giving', () => {
-  it('the challenged player gives away their last card and wins', () => {
+  it('the winning challenger gives away their last card and wins', () => {
     const s = buildScenario({
-      players: [{ id: 'A', hand: ['RAJA', 'SENAPATI'] }, { id: 'B', hand: ['RANI'] }],
-      piles: [{ type: 'RAJA', stack: [{ type: 'RAJA', owner: 'B' }] }, ...BASE_PILES],
+      players: [{ id: 'A', hand: ['SENAPATI'] }, { id: 'B', hand: ['RANI'] }],
+      piles: [{ type: 'RAJA', stack: [{ type: 'YODHA', owner: 'B' }] }, ...BASE_PILES],
       current: 'A',
     });
     const r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'SENAPATI') });
-    expect(r.state.winner).toEqual({ player: 'B', reason: 'GAVE_LAST_CARD' });
+    expect(r.state.winner).toEqual({ player: 'A', reason: 'GAVE_LAST_CARD' });
     expect(eventTypes(r.events).slice(-2)).toEqual(['CARD_GIVEN', 'GAME_WON']);
   });
 
   it('a give choice with several cards is not automatic', () => {
     const s = buildScenario({
       players: [{ id: 'A', hand: ['RAJA', 'SENAPATI'] }, { id: 'B', hand: ['RANI', 'YODHA'] }],
-      piles: [{ type: 'RAJA', stack: [{ type: 'RAJA', owner: 'B' }] }, ...BASE_PILES],
+      piles: [{ type: 'RAJA', stack: [{ type: 'YODHA', owner: 'B' }] }, ...BASE_PILES],
       current: 'A',
     });
     const r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'SENAPATI') });

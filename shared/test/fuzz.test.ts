@@ -69,7 +69,7 @@ describe('random full games (card conservation and invariants after every step)'
   it('random games exercise every mechanic', () => {
     const seen = new Set<string>();
     // Half the games use challenge-heavy bots so games run long enough to empty both decks.
-    const styles = [undefined, { play: 2, challenge: 8, draw: 1, ability: 1 }];
+    const styles = [undefined, { play: 2, challenge: 8, draw: 1, ability: 1, end: 1 }];
     for (const players of [2, 3, 4, 5]) {
       for (let seed = 1; seed <= 40; seed++) {
         const style = styles[seed % 2];

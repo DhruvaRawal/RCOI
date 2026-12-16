@@ -3,6 +3,7 @@ import { ABILITY_CARDS, ABILITY_TYPES, BLUFF_CARDS, BLUFF_TYPES, type BluffType 
 import { Ctx } from './context';
 import { visibleCard } from './ops';
 import { createRng, pickRandom, randomId, shuffleInPlace } from './rng';
+import { freshTurn } from './turn';
 import type { CardId, CardInfo, GameEvent, GameState, Pile, PlayerId } from './types';
 
 export interface CreateGameOptions {
@@ -88,6 +89,7 @@ export function createGame(opts: CreateGameOptions): { state: GameState; events:
     piles,
     currentPlayer: firstPlayer,
     turn: 1,
+    turnUsed: freshTurn(),
     pending: null,
     lastChallenge: null,
     winner: null,

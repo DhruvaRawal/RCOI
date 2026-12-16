@@ -63,20 +63,20 @@ describe('all 49 challenger/target pairings', () => {
         expect(ev.challengerWon).toBe(false);
         expect(ev.reason).toBe('MATCHED');
         expect(ev.challengerCardType).toBeUndefined(); // ruling 10: not decisive, not shown
-        expect(r.state.pending).toMatchObject({ kind: 'give', from: 'B', to: 'A' });
+        expect(r.state.pending).toBeNull(); // the challenged player gives nothing
+        expect(r.state.currentPlayer).toBe('A');
       });
 
-      it(`${challenger} vs ${target} on a MISMATCHED pile -> ${beats(challenger, target) ? 'challenger wins' : 'challenger loses'}`, () => {
+      it(`${challenger} vs ${target} on a MISMATCHED pile -> ${beats(challenger, target) || challenger === target ? 'challenger wins' : 'challenger loses'}`, () => {
         const pileType = PILEABLE.find((t) => t !== target)!;
         const { r, ev } = challenge(pileType, target, challenger);
-        const wins = beats(challenger, target);
+        const wins = beats(challenger, target) || challenger === target; // ruling 1: ties go to the challenger
         expect(ev.matched).toBe(false);
         expect(ev.challengerWon).toBe(wins);
         expect(ev.reason).toBe(challenger === target ? 'TIE' : wins ? 'BEATS' : 'DOES_NOT_BEAT');
         expect(ev.challengerCardType).toBe(challenger); // ruling 10: decisive, shown to everyone
-        expect(r.state.pending).toMatchObject(
-          wins ? { kind: 'give', from: 'A', to: 'B' } : { kind: 'give', from: 'B', to: 'A' },
-        );
+        if (wins) expect(r.state.pending).toMatchObject({ kind: 'give', from: 'A', to: 'B' });
+        else expect(r.state.pending).toBeNull();
       });
     }
   }

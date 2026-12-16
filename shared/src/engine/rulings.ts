@@ -13,8 +13,8 @@ import type { CardId, ChallengeReason, ChallengeRecord, GameState, Placement, Pl
 /**
  * Challenge resolution order:
  *  1. Target matches its pile -> challenger loses, whatever their card.
- *  2. Otherwise the challenger wins only if their card beats the target.
- *  Ruling 1: a tie (same type) goes to config.rulings.tieWinner (default: target, i.e. challenger loses).
+ *  2. Otherwise the challenger wins if their card beats the target.
+ *  Ruling 1: a tie (same type) goes to config.rulings.tieWinner (default: challenger).
  */
 export function judgeChallenge(
   config: GameConfig,
@@ -39,6 +39,14 @@ export function isChallengeable(s: GameState, placement: Placement, isTop: boole
   if (!isTop || placement.faceUp || placement.challenged || placement.lastCard) return false;
   if (placement.covered && !s.config.rulings.uncoveredCardRegainsMeeple) return false;
   return true;
+}
+
+/**
+ * Whether a card may be the one that empties a player's hand. Vidushaka never can: it can't be
+ * played as the last card, nor given away as the last card after winning a challenge.
+ */
+export function canBeLastCard(type: BluffType): boolean {
+  return BLUFF_CARDS[type].canOpenPile;
 }
 
 /** Ruling 2: Mahamantri exchanges bluffing hands (and ability cards only if configured). */

@@ -20,6 +20,7 @@ export const PlayerActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('PLAY'), cardId: id, pileId: id }),
   z.object({ type: z.literal('CHALLENGE'), pileId: id, cardId: id }),
   z.object({ type: z.literal('DRAW') }),
+  z.object({ type: z.literal('END_TURN') }),
   z.object({ type: z.literal('USE_ABILITY'), abilityId: id, targetPlayer: id.optional(), cardId: id.optional() }),
   z.object({ type: z.literal('REACT'), abilityId: id.nullable() }),
   z.object({ type: z.literal('GIVE'), cardId: id }),

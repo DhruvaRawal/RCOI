@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { awaiting, getLegalActions } from '../src/engine/legal';
 import { applyAction, applyTimeout } from '../src/engine/reducer';
 import { createRng, shuffleInPlace } from '../src/engine/rng';
+import { DEFAULT_CONFIG } from '../src/config';
 import { createGame } from '../src/engine/setup';
 import type { CardId, GameEvent, GameState, PlayerId } from '../src/engine/types';
 import { filterEvent, toPlayerView } from '../src/engine/view';
@@ -157,6 +158,6 @@ describe('player views never contain hidden information', () => {
     expect(json).not.toContain('bluffDeck"');
     for (const id of state.players[1].hand) expect(json).not.toContain(id);
     for (const id of state.bluffDeck) expect(json).not.toContain(id);
-    expect(v.players.find((p) => p.id === 'B')).toEqual({ id: 'B', bluffCount: 7, abilityCount: 0 });
+    expect(v.players.find((p) => p.id === 'B')).toEqual({ id: 'B', bluffCount: DEFAULT_CONFIG.handSize, abilityCount: 0 });
   });
 });

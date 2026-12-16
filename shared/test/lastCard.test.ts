@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getLegalActions } from '../src/engine/legal';
 import { toPlayerView } from '../src/engine/view';
 import { buildScenario, handCard } from '../src/testing/scenario';
-import { act, reject, timeout, top } from './helpers';
+import { act, eventTypes, player, reject, timeout, top } from './helpers';
 
 const PILES = [
   { type: 'RAJA' as const, stack: [{ type: 'YODHA' as const, owner: 'B' }] },
@@ -45,14 +45,31 @@ describe('last card', () => {
     expect(reject(r.state, 'B', { type: 'DRAW' })).toBe('GAME_OVER');
   });
 
-  it('Vidushaka: face up on any pile, then wins', () => {
+  it('Vidushaka can never be played as the last card', () => {
     const s = lastCard('VIDUSHAKA');
     const legal = getLegalActions(s, 'A');
-    expect(legal.play[0]).toMatchObject({ pileIds: ['p1', 'p2', 'p3', 'p4'], faceUp: true });
-    expect(legal.playNotice).toMatch(/any pile/);
-    const r = act(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'VIDUSHAKA'), pileId: 'p3' });
-    expect(top(r.state, 'p3')).toMatchObject({ faceUp: true, lastCard: true });
-    expect(r.state.winner?.player).toBe('A');
+    expect(legal.play[0].pileIds).toEqual([]);
+    expect(legal.playNotice).toMatch(/never be your last card/);
+    expect(legal.draw.allowed).toBe(true);
+    for (const pileId of ['p1', 'p2', 'p3', 'p4']) {
+      expect(reject(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'VIDUSHAKA'), pileId })).toBe('ILLEGAL_PLAY');
+    }
+  });
+
+  it('winning a challenge with only Vidushaka left: it is kept, the rest of the penalty applies, the game goes on', () => {
+    const s = buildScenario({
+      players: [{ id: 'A', hand: ['VIDUSHAKA'] }, { id: 'B', hand: ['YODHA', 'RAJA'] }],
+      piles: [{ type: 'YODHA', stack: [{ type: 'RANI', owner: 'B' }] }, { type: 'RANI' }, { type: 'SENAPATI' }, { type: 'RAJA' }],
+      current: 'A',
+    });
+    const vidushaka = handCard(s, 'A', 'VIDUSHAKA');
+    const r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: vidushaka }); // Vidushaka beats Rani
+    expect(eventTypes(r.events)).toEqual(['CHALLENGE', 'GIVE_SKIPPED', 'CARD_TAKEN_BACK', 'CARDS_DRAWN', 'CARDS_DRAWN']);
+    expect(r.state.winner).toBeNull();
+    expect(player(r.state, 'A').hand).toEqual([vidushaka]);
+    expect(player(r.state, 'A').abilities).toHaveLength(1);
+    expect(player(r.state, 'B').hand).toHaveLength(4); // own 2 + card back + drawn
+    expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'turn', mainDone: false });
   });
 
   it('no matching pile: cannot be played, other actions stay available and the reason is explained', () => {

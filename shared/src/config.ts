@@ -29,9 +29,9 @@ export interface RulingsConfig {
 }
 
 export interface TimerConfig {
-  /** Ruling 11: per-turn timer. */
+  /** Ruling 11: per-turn timer (restarts after each thing the player does before playing or drawing). */
   turnMs: number;
-  /** Ruling 11: follow-up choices (give a card, Chikitsaka). */
+  /** Ruling 11: follow-up choices (give a card, Chikitsaka, optional actions after playing or drawing). */
   followUpMs: number;
   /** How long everyone sees a challenge reveal before the next timer starts. */
   revealHoldMs: number;
@@ -58,7 +58,7 @@ export interface GameConfig {
 export const DEFAULT_CONFIG: GameConfig = {
   minPlayers: 2,
   maxPlayers: 5,
-  handSize: 7,
+  handSize: 6,
   openPileCount: 4,
   timers: {
     turnMs: 45_000,
@@ -70,7 +70,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     botMaxMs: 2_400,
   },
   rulings: {
-    tieWinner: 'target',
+    tieWinner: 'challenger',
     mahamantriExchangesAbilities: false,
     dandanayakaDrawCount: 2,
     chikitsakaChallengerDrawsAbility: true,

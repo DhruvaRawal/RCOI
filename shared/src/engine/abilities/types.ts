@@ -16,7 +16,7 @@ interface BaseHandler {
   afterUse: 'discard' | 'destroy';
 }
 
-/** An ability used as the player's whole turn action. */
+/** An ability used on the player's own turn. It doesn't use up the turn. */
 export interface TurnAbilityHandler extends BaseHandler {
   timing: 'turn';
   needs: 'otherPlayer' | 'ownBluffCard' | 'none';
@@ -37,7 +37,7 @@ export interface ReactionAbilityHandler extends BaseHandler {
   idleReason: string;
   /**
    * Apply the effect. Return 'resolved' if the triggering situation is fully handled
-   * (the turn then ends), or 'continue' to carry on with the normal flow.
+   * (the challenger's turn then goes on), or 'continue' to carry on with the normal flow.
    */
   apply(ctx: Ctx, player: PlayerId, pending: ReactionPending): 'resolved' | 'continue';
 }

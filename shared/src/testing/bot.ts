@@ -9,9 +9,11 @@ export interface BotStyle {
   challenge: number;
   draw: number;
   ability: number;
+  /** End the turn instead of using what is still optional. */
+  end: number;
 }
 
-export const DEFAULT_BOT_STYLE: BotStyle = { play: 6, challenge: 2, draw: 1, ability: 2 };
+export const DEFAULT_BOT_STYLE: BotStyle = { play: 6, challenge: 2, draw: 1, ability: 2, end: 4 };
 
 export function chooseBotAction(
   legal: LegalActions,
@@ -50,6 +52,7 @@ export function chooseBotAction(
     }
   }
   if (legal.draw.allowed) options.push({ weight: style.draw, make: () => ({ type: 'DRAW' }) });
+  if (legal.endTurn.allowed) options.push({ weight: style.end, make: () => ({ type: 'END_TURN' }) });
   if (abilities.length) {
     options.push({
       weight: style.ability,

@@ -3,14 +3,16 @@
  * plays), exactly the information a human in that seat has, so bots can never cheat.
  *
  *  easy   - random legal moves
- *  medium - plays honestly when it can, saves Vidushaka for last, challenges players close to winning,
- *           uses abilities sensibly, gives away its least useful card
+ *  medium - plays honestly when it can, gets rid of Vidushaka early (it can never be the last card), keeps a
+ *           card that can finish, challenges players close to winning, uses abilities, gives away its
+ *           least useful card. Challenging and abilities are extras: the turn still needs a play or a draw
  *  hard   - medium + counts the cards it can account for to estimate how likely a played card is a bluff
  *           and which challenger card most likely wins
  */
 import { BLUFF_CARDS, BLUFF_TYPES, type BluffType } from '../data/cards';
 import { beats } from '../data/winMatrix';
-import type { CardId, PlayerAction, PlayerId, VisibleEvent } from '../engine/types';
+import { canBeLastCard } from '../engine/rulings';
+import type { CardId, PlayOption, PlayerAction, PlayerId, VisibleEvent } from '../engine/types';
 import type { PlayerView } from '../engine/view';
 import { chooseBotAction } from '../testing/bot';
 
@@ -50,16 +52,21 @@ export function decideBotAction(
 
 const TOTAL_PER_TYPE = 7;
 
-/** Hard-bot knobs (exported so tests can measure each one). */
-export const HARD_TUNING = {
-  // Tuned by measurement: challenging is usually a losing move, so hard only challenges confident bluffs
-  // and players about to win (beats medium ~76%, easy ~93% over 400 seeded games).
-  challengeThreshold: 0.55,
-  endgame: false, // keep-a-finisher planning: measured no gain, off by default
-  safeBluff: true,
-  /** 'count' = estimate from unaccounted cards; 'fixed' = medium's constant guess. */
-  bluffModel: 'count' as 'count' | 'fixed',
-  urgency: 1,
+/**
+ * Bot knobs (exported so tests can measure each one). A wrong challenge only costs one drawn card and
+ * the turn goes on, so it is worth challenging whenever the chance of winning is decent.
+ */
+export const BOT_TUNING = {
+  /** Challenge when the estimated chance of winning (plus the bonuses below) reaches this. */
+  challengeThreshold: { medium: 0.55, hard: 0.35 },
+  /** Medium doesn't count cards: it guesses every card is a bluff this often. */
+  mediumBluffGuess: 0.5,
+  /** Extra eagerness against a player with 1 / 2 cards left. */
+  urgency: [0.2, 0.1],
+  /** Extra eagerness when stuck on an unplayable last card: winning a challenge gives it away and wins. */
+  stuckBonus: 0.25,
+  /** From this hand size down, hold on to the only card that can finish the game. */
+  keepFinisherAt: 3,
 };
 
 /** How many copies of each type are still unaccounted for, from this player's point of view. */
@@ -83,7 +90,7 @@ function unknownCopies(view: PlayerView, memory: BotMemory): Record<BluffType, n
 /** How much we want to keep a card (higher = keep). */
 function keepValue(view: PlayerView, t: BluffType): number {
   const pileTypes = new Set(view.piles.map((p) => p.type));
-  if (!BLUFF_CARDS[t].canOpenPile) return 3; // Vidushaka: a guaranteed last card, playable face up on any pile
+  if (!canBeLastCard(t)) return -1; // Vidushaka: never an honest play and never the last card
   return (pileTypes.has(t) ? 2 : 0) + BLUFF_TYPES.filter((x) => beats(t, x)).length * 0.1;
 }
 
@@ -122,56 +129,56 @@ function smartAction(view: PlayerView, hard: boolean, memory: BotMemory, rand: (
   const ch = bestChallenge(view, unknown, rand);
   if (ch) return ch;
 
-  // 4. Abilities.
+  // 4. Abilities: they don't use up the turn.
+  if (rb?.cardIds?.length) {
+    // Sheds a card for free. Open the type we hold most of, so the others can be played honestly.
+    const count = (id: CardId) => view.hand.filter((c) => c.type === cardType(view, id)).length;
+    const pick = [...rb.cardIds].sort((a, b) => count(b) - count(a))[0];
+    return { type: 'USE_ABILITY', abilityId: rb.abilityId, cardId: pick };
+  }
   const maha = legal.abilities.find((a) => a.type === 'MAHAMANTRI' && a.usable);
   if (maha && leader && myCount - leader.bluffCount >= (hard ? 2 : 3) && leader.bluffCount <= 3) {
     return { type: 'USE_ABILITY', abilityId: maha.abilityId, targetPlayer: leader.id };
   }
   const danda = legal.abilities.find((a) => a.type === 'DANDANAYAKA' && a.usable);
-  if (danda && leader && (leader.bluffCount <= (hard ? 3 : 2) || rand() < 0.15)) {
+  if (danda && leader && (leader.bluffCount <= (hard ? 4 : 3) || rand() < 0.15)) {
     return { type: 'USE_ABILITY', abilityId: danda.abilityId, targetPlayer: leader.id };
   }
-  if (rb?.cardIds?.length) {
-    // Open a pile for a type we hold several of, so they can be played honestly.
-    const counts = new Map<BluffType, number>();
-    for (const c of view.hand) counts.set(c.type, (counts.get(c.type) ?? 0) + 1);
-    const pick = [...rb.cardIds].sort((a, b) => (counts.get(cardType(view, b)) ?? 0) - (counts.get(cardType(view, a)) ?? 0))[0];
-    if ((counts.get(cardType(view, pick)) ?? 0) >= 2 || myCount <= 3) return { type: 'USE_ABILITY', abilityId: rb.abilityId, cardId: pick };
-  }
 
-  // 5. Play: honest if possible, otherwise bluff with the least useful card. Keep Vidushaka for last.
-  const playable = legal.play.filter((o) => o.pileIds.length > 0);
-  if (playable.length && unknown && (HARD_TUNING.endgame || HARD_TUNING.safeBluff)) {
-    const planned = hardPlay(view, playable, unknown);
-    if (planned) return planned;
-  }
+  // 5. Play: honest if possible, otherwise bluff with the least useful card.
+  const playable = keepFinisher(view, legal.play.filter((o) => o.pileIds.length > 0));
   if (playable.length) {
     const pileOf = new Map(view.piles.map((p) => [p.type, p.id]));
-    const honest = playable
-      .filter((o) => pileOf.has(cardType(view, o.cardId)))
-      .sort((a, b) => keepValue(view, cardType(view, a.cardId)) - keepValue(view, cardType(view, b.cardId)));
-    if (honest.length) {
-      const o = honest[0];
-      return { type: 'PLAY', cardId: o.cardId, pileId: pileOf.get(cardType(view, o.cardId))! };
+    const least = (a: PlayOption, b: PlayOption) => keepValue(view, cardType(view, a.cardId)) - keepValue(view, cardType(view, b.cardId));
+    const honest = playable.filter((o) => pileOf.has(cardType(view, o.cardId))).sort(least)[0];
+    if (honest) return { type: 'PLAY', cardId: honest.cardId, pileId: pileOf.get(cardType(view, honest.cardId))! };
+    if (!unknown) {
+      const card = [...playable].sort(least)[0];
+      return { type: 'PLAY', cardId: card.cardId, pileId: card.pileIds[Math.floor(rand() * card.pileIds.length)] };
     }
-    const bluffs = [...playable].sort((a, b) => keepValue(view, cardType(view, a.cardId)) - keepValue(view, cardType(view, b.cardId)));
-    const card = bluffs[0];
-    // Bluff onto the pile whose type is most plausible (most copies still unaccounted for).
-    const piles = [...card.pileIds];
-    const pileId = unknown
-      ? piles.sort((a, b) => unknown[view.piles.find((p) => p.id === b)!.type] - unknown[view.piles.find((p) => p.id === a)!.type])[0]
-      : piles[Math.floor(rand() * piles.length)];
-    return { type: 'PLAY', cardId: card.cardId, pileId };
+    // Hard bluffs with the card least likely to be beaten, on the pile with most copies unaccounted for.
+    const risk = (o: PlayOption) => pBeaten(cardType(view, o.cardId), unknown);
+    const card = [...playable].sort((a, b) => risk(a) - risk(b) || least(a, b))[0];
+    const copies = (id: string) => unknown[view.piles.find((p) => p.id === id)!.type];
+    return { type: 'PLAY', cardId: card.cardId, pileId: [...card.pileIds].sort((a, b) => copies(b) - copies(a))[0] };
   }
 
-  // 6. Nothing better: draw.
+  // 6. Can't play: draw. Nothing optional worth doing: end the turn.
   if (legal.draw.allowed) return { type: 'DRAW' };
+  if (legal.endTurn.allowed) return { type: 'END_TURN' };
   return null;
 }
 
-/** A card that can end the game as the last card: it matches a pile, or has no pile at all (Vidushaka). */
+/** A card that can be played as the last card right now: it matches an open pile. */
 function isFinisher(view: PlayerView, t: BluffType): boolean {
-  return !BLUFF_CARDS[t].canOpenPile || view.piles.some((p) => p.type === t);
+  return view.piles.some((p) => p.type === t);
+}
+
+/** With few cards left, never spend the only one that can finish the game while another can go first. */
+function keepFinisher(view: PlayerView, playable: PlayOption[]): PlayOption[] {
+  if (playable.length < 2 || view.hand.length > BOT_TUNING.keepFinisherAt) return playable;
+  const finishers = playable.filter((o) => isFinisher(view, cardType(view, o.cardId)));
+  return finishers.length === 1 ? playable.filter((o) => o !== finishers[0]) : playable;
 }
 
 /** Chance that a challenger beats a bluffed card of type t, given the cards still unaccounted for. */
@@ -180,56 +187,12 @@ function pBeaten(t: BluffType, unknown: Record<BluffType, number>): number {
   return BLUFF_TYPES.reduce((n, c) => n + (beats(c, t) ? unknown[c] : 0), 0) / total;
 }
 
-/**
- * Hard-bot play planning:
- *  - near the end, keep a card that can finish the game and get rid of the others first;
- *  - when bluffing, use the card least likely to be beaten, on the most plausible pile.
- */
-function hardPlay(
-  view: PlayerView,
-  playable: { cardId: CardId; pileIds: string[] }[],
-  unknown: Record<BluffType, number>,
-): PlayerAction | null {
-  const pileOf = new Map(view.piles.map((p) => [p.type, p.id]));
-  const typeOf = (id: CardId) => cardType(view, id);
-  const finishers = view.hand.filter((c) => isFinisher(view, c.type));
-  const plausiblePile = (ids: string[]) =>
-    [...ids].sort((a, b) => unknown[view.piles.find((p) => p.id === b)!.type] - unknown[view.piles.find((p) => p.id === a)!.type])[0];
-
-  // Endgame: with few cards left, never spend the last finisher early.
-  if (HARD_TUNING.endgame && view.hand.length <= 3 && finishers.length >= 1 && finishers.length < view.hand.length) {
-    const dump = playable
-      .filter((o) => !isFinisher(view, typeOf(o.cardId)))
-      .sort((a, b) => pBeaten(typeOf(a.cardId), unknown) - pBeaten(typeOf(b.cardId), unknown))[0];
-    if (dump) return { type: 'PLAY', cardId: dump.cardId, pileId: plausiblePile(dump.pileIds) };
-  }
-  if (HARD_TUNING.endgame && view.hand.length <= 3 && finishers.length >= 2) {
-    // Several finishers: play one honestly, keeping the most flexible (Vidushaka) for last.
-    const honest = playable
-      .filter((o) => pileOf.has(typeOf(o.cardId)))
-      .sort((a, b) => keepValue(view, typeOf(a.cardId)) - keepValue(view, typeOf(b.cardId)))[0];
-    if (honest) return { type: 'PLAY', cardId: honest.cardId, pileId: pileOf.get(typeOf(honest.cardId))! };
-  }
-
-  // No honest play: bluff with the card least likely to be beaten.
-  const honestAvailable = playable.some((o) => pileOf.has(typeOf(o.cardId)));
-  if (!honestAvailable && HARD_TUNING.safeBluff) {
-    const card = [...playable].sort((a, b) => {
-      const d = pBeaten(typeOf(a.cardId), unknown) - pBeaten(typeOf(b.cardId), unknown);
-      return d !== 0 ? d : keepValue(view, typeOf(a.cardId)) - keepValue(view, typeOf(b.cardId));
-    })[0];
-    // Keep Vidushaka (a sure finisher) if anything else can be bluffed.
-    const nonVid = playable.filter((o) => BLUFF_CARDS[typeOf(o.cardId)].canOpenPile);
-    const pick = BLUFF_CARDS[typeOf(card.cardId)].canOpenPile || !nonVid.length ? card : nonVid[0];
-    return { type: 'PLAY', cardId: pick.cardId, pileId: plausiblePile(pick.pileIds) };
-  }
-  return null;
-}
-
 function bestChallenge(view: PlayerView, unknown: Record<BluffType, number> | null, rand: () => number): PlayerAction | null {
   const legal = view.legal;
   if (!legal.challenge.pileIds.length || !view.hand.length) return null;
   let best: { score: number; action: PlayerAction } | null = null;
+  const last = view.hand.length === 1 ? view.hand[0].type : null;
+  const stuck = last !== null && canBeLastCard(last) && !isFinisher(view, last);
 
   for (const pileId of legal.challenge.pileIds) {
     const pile = view.piles.find((p) => p.id === pileId)!;
@@ -238,16 +201,16 @@ function bestChallenge(view: PlayerView, unknown: Record<BluffType, number> | nu
 
     // Chance the card is a bluff.
     let pBluff: number;
-    if (unknown && HARD_TUNING.bluffModel === 'count') {
+    if (unknown) {
       const u = unknown[pile.type];
       const total = BLUFF_TYPES.reduce((n, t) => n + unknown[t], 0) || 1;
       const pHadOne = 1 - Math.pow(1 - u / total, ownerCount + 1);
       pBluff = Math.min(0.95, Math.max(0.05, 1 - pHadOne * 0.9));
     } else {
-      pBluff = 0.35;
+      pBluff = BOT_TUNING.mediumBluffGuess;
     }
 
-    // Which of our cards most likely beats whatever non-matching card it is?
+    // Which of our cards most likely wins (beats or ties) against whatever non-matching card it is?
     const weights = BLUFF_TYPES.filter((t) => t !== pile.type).map((t) => ({
       t,
       w: (unknown ? unknown[t] + 0.25 : 1) * (t === 'VIDUSHAKA' ? 1.4 : 1),
@@ -255,17 +218,17 @@ function bestChallenge(view: PlayerView, unknown: Record<BluffType, number> | nu
     const wSum = weights.reduce((n, x) => n + x.w, 0) || 1;
     let bestCard: { id: CardId; p: number } | null = null;
     for (const c of view.hand) {
-      const p = weights.reduce((n, x) => n + (beats(c.type, x.t) ? x.w : 0), 0) / wSum;
+      const p = weights.reduce((n, x) => n + (beats(c.type, x.t) || c.type === x.t ? x.w : 0), 0) / wSum;
       if (!bestCard || p > bestCard.p) bestCard = { id: c.id, p };
     }
     if (!bestCard) continue;
 
-    const urgency = (ownerCount <= 1 ? 0.3 : ownerCount <= 2 ? 0.15 : 0) * (unknown ? HARD_TUNING.urgency : 1);
-    const score = pBluff * bestCard.p + urgency + (unknown ? 0 : (rand() - 0.5) * 0.2);
+    const bonus = (BOT_TUNING.urgency[ownerCount - 1] ?? 0) + (stuck ? BOT_TUNING.stuckBonus : 0);
+    const score = pBluff * bestCard.p + bonus + (unknown ? 0 : (rand() - 0.5) * 0.2);
     if (!best || score > best.score) best = { score, action: { type: 'CHALLENGE', pileId, cardId: bestCard.id } };
   }
 
-  const threshold = unknown ? HARD_TUNING.challengeThreshold : 0.3;
+  const threshold = BOT_TUNING.challengeThreshold[unknown ? 'hard' : 'medium'];
   return best && best.score >= threshold ? best.action : null;
 }
 

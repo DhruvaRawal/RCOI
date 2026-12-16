@@ -111,7 +111,8 @@ export class GameSession {
       return;
     }
     const t = this.config.timers;
-    const base = aw.kind === 'turn' ? t.turnMs : t.followUpMs;
+    // After the play or draw only optional actions are left, so the shorter timer applies.
+    const base = aw.kind === 'turn' && !this.state.turnUsed.main ? t.turnMs : t.followUpMs;
     let deadline = startsAt + base;
     const short = this.shortDeadline(aw.player, startsAt);
     if (short !== null) deadline = Math.min(deadline, short);

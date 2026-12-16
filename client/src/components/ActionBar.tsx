@@ -11,10 +11,14 @@ interface ActionButtonsProps {
   sendNow: (action: PlayerAction) => void;
 }
 
-/** The four turn actions (play, challenge, draw, ability). Disabled actions say why. Lives in the bottom bar. */
+/**
+ * The turn actions: play or draw, plus the optional challenge and abilities. Once a card has been played or
+ * drawn, End turn takes the place of Play and Draw. Disabled actions say why. Lives in the bottom bar.
+ */
 export function ActionButtons({ view, mode, waitingText, locked, sending, sendNow }: ActionButtonsProps) {
   const legal = view.legal;
   const myTurn = legal.awaiting === 'turn';
+  const canEnd = legal.endTurn.allowed;
   const canPlay = legal.play.some((o) => o.pileIds.length > 0);
   const usableAbilities = legal.abilities.filter((a) => a.usable);
 
@@ -29,14 +33,16 @@ export function ActionButtons({ view, mode, waitingText, locked, sending, sendNo
     <div className="actionbar" aria-live="polite">
       {myTurn && (
         <div className="actionbar__buttons" role="group" aria-label="Your turn actions">
-          <ActionButton
-            label="Play"
-            icon="🂠"
-            active={mode.kind === 'play'}
-            disabled={locked || !canPlay}
-            reason={playReason}
-            onClick={() => setMode({ kind: 'play', cardId: null, pileId: null })}
-          />
+          {!canEnd && (
+            <ActionButton
+              label="Play"
+              icon="🂠"
+              active={mode.kind === 'play'}
+              disabled={locked || !canPlay}
+              reason={playReason}
+              onClick={() => setMode({ kind: 'play', cardId: null, pileId: null })}
+            />
+          )}
           <ActionButton
             label="Challenge"
             icon="⚔"
@@ -45,14 +51,16 @@ export function ActionButtons({ view, mode, waitingText, locked, sending, sendNo
             reason={legal.challenge.reason}
             onClick={() => setMode({ kind: 'challenge', pileId: null, cardId: null })}
           />
-          <ActionButton
-            label="Draw"
-            icon="⇩"
-            active={false}
-            disabled={locked || sending || !legal.draw.allowed}
-            reason={legal.draw.reason}
-            onClick={() => sendNow({ type: 'DRAW' })}
-          />
+          {!canEnd && (
+            <ActionButton
+              label="Draw"
+              icon="⇩"
+              active={false}
+              disabled={locked || sending || !legal.draw.allowed}
+              reason={legal.draw.reason}
+              onClick={() => sendNow({ type: 'DRAW' })}
+            />
+          )}
           <ActionButton
             label="Ability"
             icon="✦"
@@ -69,6 +77,17 @@ export function ActionButtons({ view, mode, waitingText, locked, sending, sendNo
             }}
             hint={usableAbilities.length > 1 ? 'Tap an ability card in your hand' : undefined}
           />
+          {canEnd && (
+            <ActionButton
+              label="End turn"
+              icon="✓"
+              className="action-btn--end"
+              active={false}
+              disabled={locked || sending}
+              reason={null}
+              onClick={() => sendNow({ type: 'END_TURN' })}
+            />
+          )}
         </div>
       )}
       {!myTurn && !legal.awaiting && waitingText && <div className="waiting">{waitingText}</div>}
@@ -101,7 +120,7 @@ export function ActionPrompt({ view, mode, step, locked, sending, sendNow }: Act
     <div className="seat-prompt" aria-live="polite" onClick={(e) => e.stopPropagation()}>
       {legal.playNotice && myTurn && <div className="notice notice--lastcard">{legal.playNotice}</div>}
       {step.prompt && <div className="prompt">{step.prompt}</div>}
-      {idleHint && <div className="prompt prompt--soft">Your turn: choose one action.</div>}
+      {idleHint && <div className="prompt prompt--soft">{idleText(view)}</div>}
       {step.confirm && (
         <div className="confirm">
           <span className="confirm__text">{step.confirm.text}</span>
@@ -126,6 +145,15 @@ export function ActionPrompt({ view, mode, step, locked, sending, sendNow }: Act
   );
 }
 
+function idleText({ legal }: PlayerView): string {
+  const extras = [
+    legal.challenge.pileIds.length ? 'challenge' : null,
+    legal.abilities.some((a) => a.usable) ? 'use an ability' : null,
+  ].filter(Boolean);
+  if (legal.endTurn.allowed) return extras.length ? `You can still ${extras.join(' or ')}, or end your turn.` : 'End your turn when you are ready.';
+  return `Your turn: play or draw a card.${extras.length ? ` You can also ${extras.join(' or ')}.` : ''}`;
+}
+
 function ActionButton(props: {
   label: string;
   icon: string;
@@ -133,11 +161,12 @@ function ActionButton(props: {
   disabled: boolean;
   reason: string | null;
   hint?: string;
+  className?: string;
   onClick: () => void;
 }) {
   const title = props.disabled ? (props.reason ?? '') : (props.hint ?? props.label);
   return (
-    <button className={`btn action-btn${props.active ? ' is-active' : ''}`} disabled={props.disabled} onClick={props.onClick} title={title}>
+    <button className={`btn action-btn${props.active ? ' is-active' : ''}${props.className ? ` ${props.className}` : ''}`} disabled={props.disabled} onClick={props.onClick} title={title}>
       <span className="action-btn__icon" aria-hidden="true">
         {props.icon}
       </span>

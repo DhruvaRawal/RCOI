@@ -772,6 +772,10 @@
   border-radius: 10px;
   font-size: 0.82rem;
 }
+/* Takes the room of both Play and Draw once the turn's card is done. */
+.action-btn--end {
+  grid-column: span 2;
+}
 .action-btn__icon {
   font-size: 1.05rem;
   line-height: 1.1;
@@ -1142,13 +1146,11 @@
   color: var(--gold-300);
   text-align: right;
 }
-.wintable td.is-win {
+.wintable td.is-win,
+.wintable td.is-tie {
   background: rgba(108, 196, 123, 0.22);
   color: var(--ok);
   font-weight: 700;
-}
-.wintable td.is-tie {
-  color: var(--ivory-faint);
 }
 
 /* ==========================================================================

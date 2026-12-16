@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getLegalActions } from '../src/engine/legal';
 import { toPlayerView } from '../src/engine/view';
-import { buildScenario, handCard, handTypes } from '../src/testing/scenario';
-import { act, eventTypes, pile, player, reject, top } from './helpers';
+import { buildScenario, handCard } from '../src/testing/scenario';
+import { act, eventTypes, pile, player, reject, top, turn } from './helpers';
 
 /**
  * B has played onto the Raja pile. `target` is the type B played.
@@ -26,38 +26,28 @@ function setup(target: 'RAJA' | 'YODHA' | 'RANI', aHand: ('RAJA' | 'RANI' | 'YOD
 }
 
 describe('challenger loses (target matches its pile)', () => {
-  it('challenger keeps their card, draws 1, and receives a card chosen by the challenged player', () => {
+  it('challenger keeps their card and draws 1; the challenged player gives nothing; the turn goes on', () => {
     const s = setup('RAJA');
     const challengerCard = handCard(s, 'A', 'SENAPATI');
     const deckTop = s.bluffDeck[s.bluffDeck.length - 1];
-    let r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: challengerCard });
+    const r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: challengerCard });
+    expect(player(r.state, 'A').hand).toHaveLength(3);
     expect(player(r.state, 'A').hand).toContain(challengerCard);
     expect(player(r.state, 'A').hand).toContain(deckTop);
-    expect(r.state.pending).toMatchObject({ kind: 'give', from: 'B', to: 'A', step: 'challengedGives' });
-    expect(getLegalActions(r.state, 'B')).toMatchObject({ awaiting: 'give', give: { to: 'A' } });
-    expect(getLegalActions(r.state, 'A').awaiting).toBeNull();
-
-    // Only B may decide now.
-    expect(reject(r.state, 'A', { type: 'DRAW' })).toBe('NOT_YOUR_DECISION');
-    const given = handCard(r.state, 'B', 'YUVARAJA');
-    r = act(r.state, 'B', { type: 'GIVE', cardId: given });
-    expect(player(r.state, 'A').hand).toHaveLength(4);
-    expect(player(r.state, 'A').hand).toContain(given);
-    expect(player(r.state, 'B').hand).toHaveLength(2);
-    expect(r.state.currentPlayer).toBe('B'); // next clockwise after the challenger
-    const giveEv = r.events.find((e) => e.type === 'CARD_GIVEN')!;
-    expect(Object.keys(giveEv.secret!).sort()).toEqual(['A', 'B']); // only giver and receiver see it
+    expect(player(r.state, 'B').hand).toEqual(player(s, 'B').hand);
+    expect(r.state.pending).toBeNull();
+    expect(eventTypes(r.events)).toEqual(['CHALLENGE', 'CARDS_DRAWN']);
+    expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'turn', mainDone: false });
   });
 
   it('the revealed target stays face up without a meeple and can never be challenged again there', () => {
     const s = setup('RAJA');
     let r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'SENAPATI') });
-    r = act(r.state, 'B', { type: 'GIVE', cardId: handCard(r.state, 'B', 'YODHA') });
     expect(top(r.state, 'p1')).toMatchObject({ owner: 'B', faceUp: true, challenged: true });
     const v = toPlayerView(r.state, 'C').piles[0].cards[1];
     expect(v).toMatchObject({ faceUp: true, type: 'RAJA', meeple: false, challengeable: false });
-    // C (next player after B... B is current) - B can't challenge own; move to C:
-    r = act(r.state, 'B', { type: 'DRAW' });
+    r = turn(r.state, 'A', { type: 'DRAW' });
+    r = turn(r.state, 'B', { type: 'DRAW' });
     expect(getLegalActions(r.state, 'C').challenge.pileIds).not.toContain('p1');
     expect(reject(r.state, 'C', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(r.state, 'C', 'RANI') })).toBe(
       'NOT_CHALLENGEABLE',
@@ -67,7 +57,7 @@ describe('challenger loses (target matches its pile)', () => {
   it('a revealed card stays face up when later covered', () => {
     const s = setup('RAJA');
     let r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'SENAPATI') });
-    r = act(r.state, 'B', { type: 'GIVE', cardId: handCard(r.state, 'B', 'YODHA') });
+    r = turn(r.state, 'A', { type: 'DRAW' });
     r = act(r.state, 'B', { type: 'PLAY', cardId: handCard(r.state, 'B', 'GAJADHYAKSHA'), pileId: 'p1' });
     const cards = toPlayerView(r.state, 'C').piles[0].cards;
     expect(cards[1]).toMatchObject({ faceUp: true, type: 'RAJA', isTop: false, meeple: false });
@@ -80,8 +70,11 @@ describe('challenger wins (bluff caught)', () => {
     const s = setup('YODHA'); // Yodha on the Raja pile: bluff. Raja beats Yodha.
     const challengerCard = handCard(s, 'A', 'RAJA');
     let r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: challengerCard });
-    expect(r.state.pending).toMatchObject({ kind: 'give', from: 'A', to: 'B', step: 'challengerGives' });
+    expect(r.state.pending).toMatchObject({ kind: 'give', from: 'A', to: 'B' });
     const targetCard = top(s, 'p1').card;
+    expect(getLegalActions(r.state, 'A')).toMatchObject({ awaiting: 'give', give: { to: 'B' } });
+    expect(getLegalActions(r.state, 'B').awaiting).toBeNull();
+    expect(reject(r.state, 'B', { type: 'DRAW' })).toBe('NOT_YOUR_DECISION');
 
     // The challenger may give the challenger card itself.
     r = act(r.state, 'A', { type: 'GIVE', cardId: challengerCard });
@@ -96,9 +89,10 @@ describe('challenger wins (bluff caught)', () => {
       'CARD_TAKEN_BACK',
       'CARDS_DRAWN',
       'CARDS_DRAWN',
-      'TURN_STARTED',
     ]);
-    expect(r.state.currentPlayer).toBe('B');
+    const giveEv = r.events.find((e) => e.type === 'CARD_GIVEN')!;
+    expect(Object.keys(giveEv.secret!).sort()).toEqual(['A', 'B']); // only giver and receiver see it
+    expect(r.state.currentPlayer).toBe('A'); // the challenger still has their play or draw
   });
 
   it('the card underneath becomes the top again with no meeple (ruling 6) and has no legal target', () => {
@@ -109,6 +103,7 @@ describe('challenger wins (bluff caught)', () => {
     const v = toPlayerView(r.state, 'B').piles[0];
     expect(v.count).toBe(1);
     expect(v.cards[0]).toMatchObject({ owner: 'C', isTop: true, meeple: false, challengeable: false });
+    r = turn(r.state, 'A', { type: 'DRAW' });
     expect(getLegalActions(r.state, 'B').challenge.pileIds).not.toContain('p1');
     // A new card on the pile is challengeable again.
     r = act(r.state, 'B', { type: 'PLAY', cardId: handCard(r.state, 'B', 'GAJADHYAKSHA'), pileId: 'p1' });
@@ -121,6 +116,7 @@ describe('challenger wins (bluff caught)', () => {
     const target = top(s, 'p1').card;
     r = act(r.state, 'A', { type: 'GIVE', cardId: handCard(r.state, 'A', 'SENAPATI') });
     expect(player(r.state, 'B').hand).toContain(target);
+    r = turn(r.state, 'A', { type: 'DRAW' });
     r = act(r.state, 'B', { type: 'PLAY', cardId: target, pileId: 'p2' });
     expect(top(r.state, 'p2')).toMatchObject({ card: target, challenged: false, faceUp: false });
     expect(getLegalActions(r.state, 'C').challenge.pileIds).toContain('p2');
@@ -147,6 +143,7 @@ describe('challenge eligibility', () => {
     expect(pile(s, 'p1').stack[0].covered).toBe(true);
     let r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'RAJA') });
     r = act(r.state, 'A', { type: 'GIVE', cardId: handCard(r.state, 'A', 'SENAPATI') });
+    r = turn(r.state, 'A', { type: 'DRAW' });
     // C's Senapati is the top again but was covered: B can't challenge it.
     expect(reject(r.state, 'B', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(r.state, 'B', 'YODHA') })).toBe(
       'NOT_CHALLENGEABLE',
@@ -167,13 +164,5 @@ describe('challenge eligibility', () => {
     const s = setup('YODHA');
     const win = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'RAJA') });
     expect(toPlayerView(win.state, 'C').lastChallenge!.challengerCardType).toBe('RAJA');
-  });
-
-  it('hand types after a lost challenge add up', () => {
-    const s = setup('RAJA', ['RAJA', 'SENAPATI']);
-    let r = act(s, 'A', { type: 'CHALLENGE', pileId: 'p1', cardId: handCard(s, 'A', 'RAJA') });
-    r = act(r.state, 'B', { type: 'GIVE', cardId: handCard(r.state, 'B', 'GAJADHYAKSHA') });
-    expect(handTypes(r.state, 'A')).toContain('GAJADHYAKSHA');
-    expect(handTypes(r.state, 'A')).toContain('RAJA');
   });
 });

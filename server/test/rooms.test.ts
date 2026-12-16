@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from '@rcoi/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RcoiServer } from '../src/app';
 import { TestClient, makeRoom, sleep, startServer } from './helpers';
@@ -62,7 +63,7 @@ describe('rooms and lobby', () => {
     expect(await clients[0].request('room:start')).toMatchObject({ ok: true });
     await p2.waitFor(() => !!p2.game, 2000, 'game update');
     expect(p2.room!.status).toBe('playing');
-    expect(p2.game!.view.hand).toHaveLength(7);
+    expect(p2.game!.view.hand).toHaveLength(DEFAULT_CONFIG.handSize);
     // Joining a running game is refused.
     const late = new TestClient(url);
     clients.push(late);
@@ -160,7 +161,7 @@ describe('rooms and lobby', () => {
     const firstGameVersion = clients[1].game!.view.version;
     expect(await clients[0].request('room:rematch')).toMatchObject({ ok: true });
     await clients[1].waitFor(() => clients[1].room?.status === 'playing' && clients[1].game!.view.version === 0, 2000, 'rematch');
-    expect(clients[1].game!.view.hand).toHaveLength(7);
+    expect(clients[1].game!.view.hand).toHaveLength(DEFAULT_CONFIG.handSize);
     expect(firstGameVersion).toBeGreaterThanOrEqual(0);
   });
 

@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from '@rcoi/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { RcoiServer } from '../src/app';
 import { type TestClient, makeRoom, sleep, startServer } from './helpers';
@@ -25,8 +26,30 @@ describe('server timers', () => {
     await c.waitFor(() => c.game!.events.some((e) => e.type === 'TIMED_OUT'), 3000, 'timeout');
     const evs = c.game!.events;
     expect(evs.map((e) => e.type)).toEqual(['TIMED_OUT', 'CARDS_DRAWN', 'TURN_STARTED']);
-    expect(c.game!.view.players.find((p) => p.id === first)!.bluffCount).toBe(8);
+    expect(c.game!.view.players.find((p) => p.id === first)!.bluffCount).toBe(DEFAULT_CONFIG.handSize + 1);
     expect(c.game!.view.currentPlayer).not.toBe(first);
+  });
+
+  it('after the play or draw, the optional rest of the turn gets the shorter follow-up timer', async () => {
+    const s = await startServer({
+      timers: { turnMs: 5000, followUpMs: 700, revealHoldMs: 5, disconnectedGraceMs: 60_000, disconnectedTurnMs: 100 },
+    });
+    server = s.server;
+    clients = await makeRoom(s.url, 2);
+    await clients[0].request('room:start');
+    for (const c of clients) await c.waitFor(() => !!c.game, 2000, 'game');
+    const first = clients.find((c) => c.session!.playerId === clients[0].game!.view.currentPlayer)!;
+    const second = clients.find((c) => c !== first)!;
+    // No ability cards and nothing to challenge yet: the first turn ends by itself.
+    await first.request('game:action', { type: 'PLAY', cardId: first.game!.view.hand[0].id, pileId: 'p1' });
+    await second.waitFor(() => second.game!.view.legal.awaiting === 'turn', 2000, 'second turn');
+    expect(await second.request('game:action', { type: 'END_TURN' })).toMatchObject({ ok: false });
+    // The second player could still challenge, so their turn waits after drawing.
+    await second.request('game:action', { type: 'DRAW' });
+    await second.waitFor(() => second.game!.view.legal.mainDone, 2000, 'drawn');
+    expect(second.game!.timer!.deadline - second.game!.timer!.startsAt).toBe(700);
+    await first.waitFor(() => first.game!.view.legal.awaiting === 'turn', 3000, 'turn ended on time-out');
+    expect(second.game!.view.hand).toHaveLength(DEFAULT_CONFIG.handSize + 1); // no second draw
   });
 
   it('a player disconnected past the grace period gets the short timer', async () => {

@@ -37,8 +37,7 @@
   .win { width: auto; margin: 12px auto; text-align: center; }
   .win th, .win td { text-align: center; min-width: 46px; padding: 6px; }
   .win tbody th { text-align: right; }
-  .win td.y { background: #cfe8cf; color: var(--ok); font-weight: bold; }
-  .win td.t { color: #8a7a5a; }
+  .win td.y, .win td.t { background: #cfe8cf; color: var(--ok); font-weight: bold; }
   ol.steps li, ul li { margin: 4px 0; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .outcome { background: var(--ivory); border-radius: 8px; padding: 12px 16px; border-top: 5px solid var(--ok); }
@@ -136,29 +135,32 @@
       <li>Shuffle the 49 bluffing cards. Turn up cards from the top until you have <b>4 open piles</b> of four
         different types. A Vidushaka or a duplicate type is set aside and shuffled back in afterwards, so
         <b>there is never a Vidushaka pile</b>.</li>
-      <li>Deal <b>7 bluffing cards</b> to each player. The rest form the <b>bluffing deck</b>.</li>
+      <li>Deal <b>6 bluffing cards</b> to each player. The rest form the <b>bluffing deck</b>.</li>
       <li>Shuffle the 13 ability cards into a separate <b>ability deck</b>. Players start with no ability cards.</li>
       <li>Pick a random first player. Play goes <b>clockwise</b>.</li>
     </ol>
     <table>
       <tr><th>Players</th><th>In hands</th><th>Open piles</th><th>Bluffing deck</th><th>Ability deck</th></tr>
-      <tr><td>2</td><td>14</td><td>4</td><td>31</td><td>13</td></tr>
-      <tr><td>3</td><td>21</td><td>4</td><td>24</td><td>13</td></tr>
-      <tr><td>4</td><td>28</td><td>4</td><td>17</td><td>13</td></tr>
-      <tr><td>5</td><td>35</td><td>4</td><td>10</td><td>13</td></tr>
+      <tr><td>2</td><td>12</td><td>4</td><td>33</td><td>13</td></tr>
+      <tr><td>3</td><td>18</td><td>4</td><td>27</td><td>13</td></tr>
+      <tr><td>4</td><td>24</td><td>4</td><td>21</td><td>13</td></tr>
+      <tr><td>5</td><td>30</td><td>4</td><td>15</td><td>13</td></tr>
     </table>
   </section>
 
   <section id="turn">
     <h2>4. Your turn</h2>
-    <p>On your turn you take <b>exactly one</b> action:</p>
+    <p>On your turn you <b>must do one</b> of these:</p>
     <ul>
-      <li><b>Play</b> a bluffing card onto a pile (section 5).</li>
+      <li><b>Play</b> a bluffing card onto a pile (section 5), or</li>
       <li><b>Draw</b> a card from the bluffing deck (section 6).</li>
-      <li><b>Challenge</b> another player's card (section 8).</li>
-      <li><b>Use an ability</b>: Mahamantri, Dandanayaka or Raj Bhandari (section 9).</li>
     </ul>
-    <p>If you have no legal action at all, your turn is skipped.</p>
+    <p>You <b>may also</b> do these, before or after your card, in any order:</p>
+    <ul>
+      <li><b>Challenge</b> another player's card, <b>once</b> per turn (section 8).</li>
+      <li><b>Use abilities</b>: Mahamantri, Dandanayaka or Raj Bhandari, as many as you hold (section 9).</li>
+    </ul>
+    <p>Say you're done when you've finished. If you can neither play nor draw, you may still challenge and use abilities; if you can do nothing at all, your turn is skipped.</p>
   </section>
 
   <section id="play">
@@ -177,7 +179,7 @@
 
   <section id="draw">
     <h2>6. Drawing a card</h2>
-    <p>Take the top card of the bluffing deck into your hand. That's your whole turn.</p>
+    <p>Take the top card of the bluffing deck into your hand. You draw <b>instead of</b> playing a card; you may still challenge and use abilities this turn.</p>
   </section>
 
   <section id="last">
@@ -186,12 +188,12 @@
     <table>
       <tr><th>Your last card is…</th><th>You may…</th></tr>
       <tr><td>a type that has an open pile</td><td>play it <b>face up</b> on that pile only</td></tr>
-      <tr><td>Vidushaka</td><td>play it <b>face up</b> on any pile you choose</td></tr>
+      <tr><td>Vidushaka</td><td><b>never</b> play it as your last card: challenge, use an ability or draw instead</td></tr>
       <tr><td>a type with no open pile</td><td>not play it: challenge, use an ability or draw instead</td></tr>
     </table>
     <p>A face-up last card covers the card below it, adds to the count, carries your meeple and can't be challenged.
       Your hand is now empty, so <b>you win</b>.</p>
-    <div class="box teal"><b>Tip:</b> a Vidushaka kept to the end is a guaranteed finish, because it can go face up on any pile.</div>
+    <div class="box teal"><b>Tip:</b> get rid of Vidushaka early. It can't finish the game, so being left with only Vidushaka means drawing again.</div>
   </section>
 
   <section id="challenge">
@@ -202,6 +204,7 @@
       <li>A card that has <b>ever been covered</b> can never be challenged, even if it becomes the top card again.</li>
       <li>A card can be challenged <b>only once</b> while it stays on the pile.</li>
       <li>A card that goes back to a hand or into the deck is a fresh card, and can be challenged when it's played again.</li>
+      <li>You can challenge <b>once per turn</b>, before or after you play or draw. It doesn't use up your turn.</li>
       <li>You need at least one bluffing card in hand to challenge.</li>
     </ul>
     <h3>How</h3>
@@ -214,12 +217,13 @@
     <ol class="steps">
       <li>If the target <b>matches its pile</b>, the challenger <b>loses</b>, whatever their challenger card.</li>
       <li>If it <b>doesn't match</b>, compare the challenger card with the target using the table below. The challenger wins
-        <b>only if their card beats the target</b>. A <b>tie</b> (same type) counts as a loss for the challenger.</li>
+        if their card <b>beats the target</b> or is the <b>same type</b> (a tie goes to the challenger). Otherwise they lose, even though it was a bluff.</li>
     </ol>
     <p>The challenger card is shown to everyone only when it decided the result, that is, when the target didn't match.</p>
 
     <h3>Who beats whom</h3>
     <p>Rows are the challenger's card and columns are the revealed target. This is a table, not a ranking: the Vidushaka beats the Raja and Rani, but no one else.</p>
+    <p>✓ and = both mean the challenger wins.</p>
     <div style="overflow-x:auto"><table class="win">
       <thead><tr><th>↓ beats →</th><th>Raja</th><th>Rani</th><th>Yuvaraja</th><th>Senapati</th><th>Gajadh.</th><th>Yodha</th><th>Vidushaka</th></tr></thead>
       <tbody>
@@ -239,7 +243,7 @@
         <ul>
           <li>The challenger keeps their challenger card.</li>
           <li>The challenger draws 1 bluffing card.</li>
-          <li>The challenged player picks 1 bluffing card from their hand and gives it to the challenger.</li>
+          <li>The challenged player gives nothing.</li>
           <li>The revealed card stays on the pile <b>face up</b>, with no meeple. It can't be challenged again.
             It stays face up even after another card covers it.</li>
         </ul>
@@ -248,7 +252,7 @@
         <h3>Challenger wins (bluff caught)</h3>
         <ul>
           <li>The challenger keeps their challenger card, then gives 1 bluffing card of their choice to the bluffer.
-            It may be the challenger card itself.</li>
+            It may be the challenger card itself. Exception: if their only card is <b>Vidushaka</b>, they keep it.</li>
           <li>The bluffer takes the revealed card back into their hand and draws 1 bluffing card.</li>
           <li>The challenger draws 1 <b>ability card</b>.</li>
           <li>The card underneath becomes the top again, <b>without a meeple</b>, since it was covered before.
@@ -256,16 +260,16 @@
         </ul>
       </div>
     </div>
-    <p>After a challenge, play continues with the player after the challenger.</p>
+    <p>After a challenge, the challenger's turn goes on.</p>
     <div class="box"><b>Example.</b> Arjun plays a Yuvaraja face down on the Yodha pile. Meera challenges it, using a Rani.
       The Yuvaraja doesn't match the Yodha pile, so it's a bluff, and Rani beats Yuvaraja, so Meera wins.
-      Meera gives Arjun one of her cards. Arjun takes the Yuvaraja back and draws a card (from 6 cards to 9).
+      Meera gives Arjun one of her cards. Arjun takes the Yuvaraja back and draws a card (from 5 cards to 8).
       Meera draws an ability card.</div>
   </section>
 
   <section id="abilities">
     <h2>9. Ability cards</h2>
-    <p>You get ability cards only by winning challenges. They're private, and they can never be given away or exchanged.
+    <p>Using an ability doesn't use up your turn, and you may use several. You get ability cards only by winning challenges. They're private, and they can never be given away or exchanged.
       A used ability card goes face up on the <b>ability discard pile</b>; only the top card shows. Raj Bhandari is the exception: it's removed from the game.</p>
     <table>
       <tr><th>Card</th><th>When</th><th>Effect</th></tr>
@@ -296,16 +300,18 @@
     <p>The <b>first player with zero bluffing cards wins immediately</b>, at any moment. This is checked after every change. You can get there by:</p>
     <ul>
       <li>playing your last card face up (section 7);</li>
-      <li><b>giving away</b> your last bluffing card after a challenge, either as the challenger who won or as the honest player who was challenged;</li>
+      <li><b>giving away</b> your last bluffing card after <b>winning a challenge</b>;</li>
       <li>using your last bluffing card to open a new pile with Raj Bhandari.</li>
     </ul>
+    <div class="box"><b>Vidushaka can never be your last card.</b> You can't play it as your last card, and you can't give it away as your last card.</div>
   </section>
 
   <section id="details">
     <h2>12. Fine print</h2>
     <table>
       <tr><th>Situation</th><th>Ruling</th></tr>
-      <tr><td>Challenger card is the same type as a mismatched target</td><td>Tie: the challenger loses.</td></tr>
+      <tr><td>Challenger card is the same type as a mismatched target</td><td>Tie: the challenger wins.</td></tr>
+      <tr><td>You win a challenge holding only Vidushaka</td><td>You keep it. The bluffer still takes their card back and draws 1, you still draw an ability card, and the game goes on.</td></tr>
       <tr><td>Card underneath becomes the top again</td><td>It stays without a meeple and can't be challenged.</td></tr>
       <tr><td>Revealed card gets covered</td><td>It stays face up in the stack. It turns face down only if it's shuffled back into the deck.</td></tr>
       <tr><td>A "give a card" choice when you hold only one card</td><td>That card is given automatically.</td></tr>
@@ -320,13 +326,14 @@
     <ul>
       <li>Each player uses their own browser. The host creates a room and shares the code; the game starts with 2–5 players.</li>
       <li>The host can fill empty seats with <b>bots</b> (Easy, Medium or Hard). Bots see only their own cards, just like people.</li>
-      <li><b>Timers:</b> 45 seconds per turn and 20 seconds for follow-up choices.
+      <li><b>Timers:</b> 45 seconds per turn, and 20 seconds for follow-up choices and for the rest of your turn after you play or draw.
         <ul>
-          <li>If your turn runs out, you draw a card automatically (or pass if you can't).</li>
+          <li>If your turn runs out before you play or draw, you draw a card automatically (or pass if you can't).</li>
           <li>If a card choice runs out, a random card is chosen.</li>
           <li>If the Chikitsaka choice runs out, the card isn't used.</li>
         </ul>
       </li>
+      <li>After you play or draw, press <b>End turn</b> when you're done. If you have no challenge and no ability cards left, the turn ends by itself.</li>
       <li>After a challenge, everyone sees the reveal for a few seconds before play continues.</li>
       <li>If you disconnect, you can rejoin the same seat. After 2 minutes away, your timer shrinks to 5 seconds.
         The host can also end the game with no winner.</li>
@@ -337,11 +344,11 @@
     <h2>Quick reference</h2>
     <ul>
       <li><b>Goal:</b> no bluffing cards left.</li>
-      <li><b>One action per turn:</b> Play · Draw · Challenge · Ability.</li>
+      <li><b>Your turn:</b> Play or Draw one card. Optional, in any order: one Challenge, any number of Abilities.</li>
       <li><b>Play:</b> face down on any pile. Honest on its own pile; Vidushaka is always a bluff.</li>
-      <li><b>Last card:</b> face up only, on its matching pile (Vidushaka: any pile), or not at all.</li>
-      <li><b>Challenge:</b> only a top card with a meeple, placed by someone else. A matching target means the challenger loses. Otherwise the challenger's card must <i>beat</i> the target; ties lose.</li>
-      <li><b>Challenger loses:</b> draws 1 and receives 1 card from the challenged player.</li>
+      <li><b>Last card:</b> face up only, on its matching pile, or not at all. Never Vidushaka.</li>
+      <li><b>Challenge:</b> only a top card with a meeple, placed by someone else. A matching target means the challenger loses. Otherwise the challenger's card must <i>beat</i> the target or be the same type.</li>
+      <li><b>Challenger loses:</b> keeps their card and draws 1.</li>
       <li><b>Bluff caught:</b> the challenger gives 1 card; the bluffer takes their card back and draws 1; the challenger draws an ability card.</li>
       <li><b>Abilities:</b> Mahamantri swaps hands · Dandanayaka makes a player draw 2 · Raj Bhandari opens a new pile · Chikitsaka cancels your penalty.</li>
     </ul>

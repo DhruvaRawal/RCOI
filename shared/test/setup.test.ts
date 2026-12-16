@@ -12,11 +12,11 @@ describe('setup', () => {
     expect(TOTAL_ABILITY_CARDS).toBe(13);
   });
 
-  it('matches the 4-player check: 28 in hands, 4 piles, 17 in deck, 13 ability cards', () => {
+  it('matches the 4-player check: 24 in hands, 4 piles, 21 in deck, 13 ability cards', () => {
     const { state } = createGame({ players: ids(4), seed: 'four' });
-    expect(state.players.reduce((n, p) => n + p.hand.length, 0)).toBe(28);
+    expect(state.players.reduce((n, p) => n + p.hand.length, 0)).toBe(24);
     expect(state.piles).toHaveLength(4);
-    expect(state.bluffDeck).toHaveLength(17);
+    expect(state.bluffDeck).toHaveLength(21);
     expect(state.abilityDeck).toHaveLength(13);
     expect(state.players.every((p) => p.abilities.length === 0)).toBe(true);
   });
@@ -26,7 +26,7 @@ describe('setup', () => {
       const { state } = createGame({ players: ids(n), seed: `n${n}-${seed}` });
       assertInvariants(state);
       expect(state.players.every((p) => p.hand.length === DEFAULT_CONFIG.handSize)).toBe(true);
-      expect(state.bluffDeck).toHaveLength(49 - 7 * n - 4);
+      expect(state.bluffDeck).toHaveLength(49 - DEFAULT_CONFIG.handSize * n - DEFAULT_CONFIG.openPileCount);
       const types = state.piles.map((p) => p.type);
       expect(new Set(types).size).toBe(4);
       expect(types).not.toContain('VIDUSHAKA');

@@ -14,6 +14,7 @@ import {
 } from '../data/cards';
 import { assertInvariants } from '../engine/invariants';
 import { createRng, randomId } from '../engine/rng';
+import { freshTurn } from '../engine/turn';
 import type { CardId, CardInfo, GameState, Pile, PileId, PlayerId } from '../engine/types';
 
 export interface StackCardSpec {
@@ -139,6 +140,7 @@ export function buildScenario(spec: ScenarioSpec): GameState {
     piles,
     currentPlayer: spec.current ?? players[0].id,
     turn: 1,
+    turnUsed: freshTurn(),
     pending: null,
     lastChallenge: null,
     winner: null,

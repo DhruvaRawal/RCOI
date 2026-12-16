@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getLegalActions } from '../src/engine/legal';
 import { toPlayerView } from '../src/engine/view';
 import { buildScenario, handCard, pileOf } from '../src/testing/scenario';
-import { act, eventTypes, pile, player, reject, top } from './helpers';
+import { act, eventTypes, pile, player, reject, top, turn } from './helpers';
 
 const PILES = [{ type: 'RAJA' as const }, { type: 'RANI' as const }, { type: 'SENAPATI' as const }, { type: 'YODHA' as const }];
 
@@ -63,9 +63,9 @@ describe('play a card', () => {
     let s = threePlayers();
     s = act(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p1' }).state;
     expect(s.currentPlayer).toBe('B');
-    s = act(s, 'B', { type: 'PLAY', cardId: handCard(s, 'B', 'RANI'), pileId: 'p2' }).state;
+    s = turn(s, 'B', { type: 'PLAY', cardId: handCard(s, 'B', 'RANI'), pileId: 'p2' }).state;
     expect(s.currentPlayer).toBe('C');
-    s = act(s, 'C', { type: 'PLAY', cardId: handCard(s, 'C', 'SENAPATI'), pileId: 'p3' }).state;
+    s = turn(s, 'C', { type: 'PLAY', cardId: handCard(s, 'C', 'SENAPATI'), pileId: 'p3' }).state;
     expect(s.currentPlayer).toBe('A');
   });
 
@@ -76,7 +76,7 @@ describe('play a card', () => {
     expect(reject(s, 'A', { type: 'PLAY', cardId: handCard(s, 'A', 'RAJA'), pileId: 'p9' })).toBe('UNKNOWN_PILE');
   });
 
-  it('allows exactly one action per turn', () => {
+  it('allows exactly one play or draw per turn', () => {
     let s = threePlayers();
     s = act(s, 'A', { type: 'DRAW' }).state;
     expect(reject(s, 'A', { type: 'DRAW' })).toBe('NOT_YOUR_TURN');
@@ -84,7 +84,7 @@ describe('play a card', () => {
 });
 
 describe('draw a card', () => {
-  it('draws one bluffing card and uses the whole turn', () => {
+  it('draws one bluffing card instead of playing', () => {
     const s = threePlayers();
     const deckBefore = s.bluffDeck.length;
     const topCard = s.bluffDeck[s.bluffDeck.length - 1];

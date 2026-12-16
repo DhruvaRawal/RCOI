@@ -85,7 +85,9 @@ export function clickHandCard(v: PlayerView, mode: Mode, cardId: CardId, notice:
   }
   if (mode.kind === 'play' && mode.cardId === cardId) return resetMode();
   const option = legal.play.find((o) => o.cardId === cardId);
-  if (!option || option.pileIds.length === 0) return notice(legal.playNotice ?? 'That card cannot be played now.');
+  if (!option || option.pileIds.length === 0) {
+    return notice(legal.playNotice ?? (legal.mainDone ? legal.draw.reason : null) ?? 'That card cannot be played now.');
+  }
   setMode({ kind: 'play', cardId, pileId: null });
 }
 
@@ -246,7 +248,7 @@ export function handCardUI(v: PlayerView, mode: Mode, cardId: CardId) {
     clickable: true,
     selected: mode.kind === 'play' && mode.cardId === cardId,
     highlight: null,
-    dimmed: !playable && legal.play.length === 1,
+    dimmed: !playable && legal.play.length === 1 && !legal.mainDone,
   };
 }
 

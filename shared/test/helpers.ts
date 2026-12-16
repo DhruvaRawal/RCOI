@@ -11,6 +11,12 @@ export function act(s: GameState, player: PlayerId, action: PlayerAction): { sta
   return r;
 }
 
+/** Apply an action and end the turn, if it didn't already end by itself. */
+export function turn(s: GameState, player: PlayerId, action: PlayerAction): { state: GameState; events: GameEvent[] } {
+  const r = act(s, player, action);
+  return r.state.currentPlayer === player && !r.state.winner ? act(r.state, player, { type: 'END_TURN' }) : r;
+}
+
 /** Apply an action that must be rejected; returns the error code. */
 export function reject(s: GameState, player: PlayerId, action: PlayerAction): string {
   const before = JSON.stringify(s);

@@ -1,5 +1,19 @@
 import type { Ctx } from './context';
-import { hasAnyTurnAction } from './legal';
+import { canEndTurn, hasAnyTurnAction, hasOptionalAction } from './legal';
+import type { TurnUsed } from './types';
+
+export const freshTurn = (): TurnUsed => ({ main: false, challenge: false });
+
+/**
+ * Called after everything the current player does. The turn goes on while they still have something
+ * to do: their play or draw, an unused challenge, or ability cards. Otherwise it ends by itself.
+ */
+export function continueTurn(ctx: Ctx): void {
+  const s = ctx.s;
+  if (s.winner) return;
+  s.pending = null;
+  if (canEndTurn(s, s.currentPlayer) && !hasOptionalAction(s, s.currentPlayer)) endTurn(ctx);
+}
 
 /**
  * Pass the turn clockwise. A player with no legal action is skipped automatically (ruling 8).
@@ -14,6 +28,7 @@ export function endTurn(ctx: Ctx): void {
     idx = (idx + 1) % s.players.length;
     s.currentPlayer = s.players[idx].id;
     s.turn++;
+    s.turnUsed = freshTurn();
     ctx.emit({ type: 'TURN_STARTED', player: s.currentPlayer });
     if (hasAnyTurnAction(s, s.currentPlayer)) return;
     ctx.emit({ type: 'TURN_PASSED', player: s.currentPlayer, reason: 'noLegalAction' });

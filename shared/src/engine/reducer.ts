@@ -5,7 +5,7 @@
 import { applyBlufferPenalty, completeGive, startChallenge } from './challenge';
 import { Ctx } from './context';
 import { getAbilityHandler } from './abilities/registry';
-import { awaiting, playOptions } from './legal';
+import { MAIN_DONE, awaiting, canEndTurn, playOptions } from './legal';
 import {
   abilityTypeOf,
   bluffTypeOf,
@@ -21,7 +21,7 @@ import {
   visibleCard,
 } from './ops';
 import { randomInt } from './rng';
-import { endTurn } from './turn';
+import { continueTurn, endTurn } from './turn';
 import {
   type CardId,
   type EngineResult,
@@ -56,7 +56,7 @@ export function applyAction(state: GameState, playerId: PlayerId, action: Player
 
 /**
  * Ruling 11: the awaited player ran out of time.
- *  - turn: draw a card (even with one card left); if that's impossible, pass.
+ *  - turn: draw a card if they haven't played or drawn yet (even with one card left), then end the turn.
  *  - give: a random bluffing card is given.
  *  - reaction: the reaction card is not used.
  */
@@ -68,13 +68,14 @@ export function applyTimeout(state: GameState): EngineResult {
     if (s.pending?.kind === 'give') {
       const hand = getPlayer(s, s.pending.from).hand;
       const p = s.pending;
-      completeGive(ctx, p.challenge, p.from, p.to, p.step, hand[randomInt(s.rng, hand.length)], true);
+      completeGive(ctx, p.challenge, hand[randomInt(s.rng, hand.length)], true);
     } else if (s.pending?.kind === 'reaction') {
       const p = s.pending;
       s.pending = null;
       ctx.emit({ type: 'REACTION_DECLINED', player: p.player });
       applyBlufferPenalty(ctx, p.challenge);
     } else {
+      if (s.turnUsed.main) return endTurn(ctx);
       if (canDrawBluff(s)) drawBluff(ctx, aw.player, 1, 'timeout');
       else ctx.emit({ type: 'TURN_PASSED', player: aw.player, reason: 'timeout' });
       endTurn(ctx);
@@ -99,8 +100,13 @@ function dispatch(ctx: Ctx, playerId: PlayerId, action: PlayerAction): void {
     case 'PLAY':
       return doPlay(ctx, playerId, action.cardId, action.pileId);
     case 'DRAW':
+      if (s.turnUsed.main) fail('MAIN_DONE', MAIN_DONE);
       if (!canDrawBluff(s)) fail('CANNOT_DRAW', 'There are no bluffing cards left to draw.');
+      s.turnUsed.main = true;
       drawBluff(ctx, playerId, 1, 'draw');
+      return continueTurn(ctx);
+    case 'END_TURN':
+      if (!canEndTurn(s, playerId)) fail('MUST_PLAY_OR_DRAW', 'Play or draw a card before ending your turn.');
       return endTurn(ctx);
     case 'CHALLENGE':
       return startChallenge(ctx, playerId, action.pileId, action.cardId);
@@ -114,6 +120,7 @@ function dispatch(ctx: Ctx, playerId: PlayerId, action: PlayerAction): void {
 function doPlay(ctx: Ctx, playerId: PlayerId, cardId: CardId, pileId: PileId): void {
   const s = ctx.s;
   const p = getPlayer(s, playerId);
+  if (s.turnUsed.main) fail('MAIN_DONE', MAIN_DONE);
   requireInHand(p, cardId);
   const pile = getPile(s, pileId);
   const { options, notice } = playOptions(s, playerId);
@@ -121,6 +128,7 @@ function doPlay(ctx: Ctx, playerId: PlayerId, cardId: CardId, pileId: PileId): v
   if (!option || !option.pileIds.includes(pileId)) fail('ILLEGAL_PLAY', notice ?? 'That card cannot be played there.');
 
   const faceUp = option.faceUp;
+  s.turnUsed.main = true;
   removeFromHand(p, cardId);
   const prevTop = topOf(pile);
   if (prevTop) prevTop.covered = true; // the covered card loses its meeple permanently
@@ -132,7 +140,7 @@ function doPlay(ctx: Ctx, playerId: PlayerId, cardId: CardId, pileId: PileId): v
     { [playerId]: { cards: [visibleCard(s, cardId)] } },
   );
   if (checkWin(ctx, playerId, 'LAST_CARD_PLAYED')) return;
-  endTurn(ctx);
+  continueTurn(ctx);
 }
 
 function doUseAbility(
@@ -160,8 +168,7 @@ function doUseAbility(
   });
   spendAbilityCard(ctx, playerId, abilityId, h.afterUse);
   h.apply(ctx, playerId, params);
-  if (s.winner) return;
-  endTurn(ctx);
+  continueTurn(ctx);
 }
 
 function doReact(ctx: Ctx, playerId: PlayerId, abilityId: CardId | null): void {
@@ -184,7 +191,7 @@ function doReact(ctx: Ctx, playerId: PlayerId, abilityId: CardId | null): void {
   spendAbilityCard(ctx, playerId, abilityId, h.afterUse);
   const outcome = h.apply(ctx, playerId, pending);
   if (s.winner) return;
-  if (outcome === 'resolved') return endTurn(ctx);
+  if (outcome === 'resolved') return continueTurn(ctx);
   applyBlufferPenalty(ctx, pending.challenge);
 }
 
@@ -193,7 +200,7 @@ function doGive(ctx: Ctx, playerId: PlayerId, cardId: CardId): void {
   const pending = s.pending;
   if (pending?.kind !== 'give') fail('NO_GIVE', 'There is nothing to give.');
   requireInHand(getPlayer(s, playerId), cardId);
-  completeGive(ctx, pending.challenge, pending.from, pending.to, pending.step, cardId, false);
+  completeGive(ctx, pending.challenge, cardId, false);
 }
 
 /** Used ability cards go to the face-up discard pile, or are removed from the game (Raj Bhandari). */

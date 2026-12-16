@@ -29,7 +29,7 @@ function autoplay(on = true, delayMs = 900) {
 
 /**
  * Visual QA only: render the table for an exact engine scenario (no server involved).
- *   __rcoi.sandbox('lastcard' | 'nomatch' | 'reaction' | 'give' | 'abilities')
+ *   __rcoi.sandbox('lastcard' | 'nomatch' | 'reaction' | 'give' | 'abilities' | 'endturn')
  */
 function sandbox(kind: string) {
   const others = ['b', 'c', 'd'];
@@ -43,14 +43,19 @@ function sandbox(kind: string) {
       current: 'me',
     },
     reaction: { players: [{ id: 'b', hand: ['RAJA', 'SENAPATI'] }, { id: 'me', hand: ['RANI', 'RANI'], abilities: ['CHIKITSAKA'] }, { id: 'c', hand: ['YODHA'] }], piles: [{ type: 'RAJA', stack: [{ type: 'YODHA', owner: 'me' }] }, ...piles.slice(1)], current: 'b' },
-    give: { players: [{ id: 'b', hand: ['RAJA', 'SENAPATI'] }, { id: 'me', hand: ['RANI', 'YODHA', 'VIDUSHAKA'] }, { id: 'c', hand: ['YODHA'] }], piles: [{ type: 'RAJA', stack: [{ type: 'RAJA', owner: 'me' }] }, ...piles.slice(1)], current: 'b' },
+    give: { players: [{ id: 'me', hand: ['RAJA', 'YODHA', 'VIDUSHAKA'] }, { id: 'b', hand: ['RANI', 'SENAPATI'] }, { id: 'c', hand: ['YODHA'] }], piles, current: 'me' },
+    endturn: { players: [{ id: 'me', hand: ['RAJA', 'YODHA', 'VIDUSHAKA'], abilities: ['DANDANAYAKA'] }, { id: 'b', hand: ['RANI', 'SENAPATI'] }, { id: 'c', hand: ['YODHA'] }], piles, current: 'me' },
   };
   const spec = specs[kind];
   if (!spec) return `unknown scenario; try ${Object.keys(specs).join(', ')}`;
   let state = buildScenario(spec);
   if (kind === 'reaction' || kind === 'give') {
-    const card = state.players[0].hand.find((c) => state.cards[c].type === (kind === 'reaction' ? 'RAJA' : 'SENAPATI'))!;
-    const r = applyAction(state, 'b', { type: 'CHALLENGE', pileId: 'p1', cardId: card });
+    const card = state.players[0].hand.find((c) => state.cards[c].type === 'RAJA')!;
+    const r = applyAction(state, state.currentPlayer, { type: 'CHALLENGE', pileId: 'p1', cardId: card });
+    if (r.ok) state = r.state;
+  }
+  if (kind === 'endturn') {
+    const r = applyAction(state, 'me', { type: 'DRAW' });
     if (r.ok) state = r.state;
   }
   setLink(null);

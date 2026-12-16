@@ -29,7 +29,7 @@ export function challengeVerdict(
     case 'BEATS':
       return `It was a bluff, and ${c} beats ${t}: the challenger wins.`;
     case 'TIE':
-      return `It was a bluff, but ${c} only ties with ${t}. Ties go to the target: the challenger loses.`;
+      return `It was a bluff, and both cards are ${t}. Ties go to the challenger: the challenger wins.`;
     case 'DOES_NOT_BEAT':
       return `It was a bluff, but ${c} doesn't beat ${t}: the challenger loses.`;
   }
@@ -113,6 +113,12 @@ export function describeEvent(e: VisibleEvent, me: PlayerId, nameOf: NameOf): Lo
         ...base,
         tone: mineCards ? 'private' : 'info',
         text: `${who(e.from)} gave ${e.to === me ? 'you' : nameOf(e.to)} a card${mineCards ? ` (${mineCards})` : ''}.`,
+      };
+    case 'GIVE_SKIPPED':
+      return {
+        ...base,
+        tone: 'info',
+        text: `${who(e.player)} kept ${cardName(e.cardType)}: it can't be given away as the last card.`,
       };
     case 'CARD_TAKEN_BACK':
       return { ...base, tone: 'info', text: `${who(e.player)} took the ${cardName(e.cardType)} back.` };
