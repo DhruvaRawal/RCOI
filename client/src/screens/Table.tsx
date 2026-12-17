@@ -28,10 +28,18 @@ import { commands, nameOf, toast, useStore } from '../net/store';
 import { useGameFullscreen } from '../platform/fullscreen';
 import { Winner } from './Winner';
 
-/** Seats evenly around the table, the local player always at the bottom, turns clockwise. */
-export function seatPosition(relIndex: number, n: number): { left: string; top: string } {
+/**
+ * Seats evenly around the table, the local player always at the bottom, turns clockwise.
+ * Side seats hang inwards from their point (--seat-x) so wide seats never run off the screen.
+ */
+export function seatPosition(relIndex: number, n: number): CSSProperties {
   const angle = ((90 + (relIndex * 360) / n) * Math.PI) / 180;
-  return { left: `${50 + 45 * Math.cos(angle)}%`, top: `${50 + 41 * Math.sin(angle)}%` };
+  const cos = Math.cos(angle);
+  return {
+    left: `${50 + 45 * cos}%`,
+    top: `${50 + 41 * Math.sin(angle)}%`,
+    ['--seat-x' as string]: `${-50 - 50 * cos}%`,
+  };
 }
 
 /** Short screens (phones in landscape) use a compact pile layout. Keep in sync with game.css. */
